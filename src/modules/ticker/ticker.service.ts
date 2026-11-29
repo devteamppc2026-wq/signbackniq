@@ -20,6 +20,12 @@ export class TickerService {
     return this.repository.saveSettings(input);
   }
 
+  async headlines() {
+    return (await this.news.list())
+      .filter((item) => item.category === 'union' && item.status === 'published' && !item.archivedAt)
+      .map(({ id, title, startsAt, endsAt }) => ({ id, title, startsAt, endsAt }));
+  }
+
   async ticker() {
     const { ticker, tickerNewsIds } = await this.repository.settings();
     return { text: ticker, newsIds: tickerNewsIds };

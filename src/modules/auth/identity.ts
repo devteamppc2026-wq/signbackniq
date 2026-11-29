@@ -4,7 +4,9 @@ export const NEWS_PERMISSIONS = [
   'news.delete',
   'news.archive',
 ] as const;
-export type Permission = (typeof NEWS_PERMISSIONS)[number];
+export const TICKER_PERMISSION = 'ticker.manage';
+export const PERMISSIONS = [...NEWS_PERMISSIONS, TICKER_PERMISSION] as const;
+export type Permission = (typeof PERMISSIONS)[number];
 export type Role = 'admin' | 'editor';
 export type UserIdentity = { id: number; email: string; role: Role; permissions: Permission[] };
 
@@ -22,6 +24,6 @@ export function toIdentity(
     id: user.id,
     email: user.email,
     role: user.role,
-    permissions: user.role === 'admin' ? [...NEWS_PERMISSIONS] : permissions,
+    permissions: user.role === 'admin' ? [...PERMISSIONS] : permissions,
   };
 }

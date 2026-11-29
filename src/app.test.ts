@@ -6,6 +6,9 @@ import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { AUTH_REPOSITORY, type AuthRepository } from './modules/auth/auth.repository.js';
 import type { Permission } from './modules/auth/identity.js';
+import { NEWS_REPOSITORY, type News, type NewsRepository } from './modules/news/news.repository.js';
+import { TICKER_REPOSITORY, type TickerRepository } from './modules/ticker/ticker.repository.js';
+import { USERS_REPOSITORY, type UsersRepository } from './modules/users/users.repository.js';
 
 test('the backend serves APIs and media routes, guards admin endpoints, and validates public inputs', async () => {
   const app = await createApplication();
@@ -25,7 +28,7 @@ test('the backend serves APIs and media routes, guards admin endpoints, and vali
       assert.equal((await fetch(base + path)).status, 404, path);
     }
 
-    for (const route of ['news', 'settings', 'ticker', 'screens', 'video-schedules', 'users']) {
+    for (const route of ['news', 'settings', 'ticker', 'ticker/headlines', 'screens', 'video-schedules', 'users']) {
       const result = await fetch(base + '/api/admin/' + route);
       assert.equal(result.status, 401, route);
       assert.equal(result.headers.get('cache-control'), 'no-store');
@@ -96,6 +99,107 @@ test('editors need the exact news permission and admin-only routes stay restrict
 
     permissions = [];
     assert.equal(await call('admin/news'), 403);
+  } finally {
+    await app.close();
+  }
+});
+
+test('an admin can grant and revoke ticker access independently of news and display settings', async () => {
+  const app = await createApplication();
+  const adminToken = 'a'.repeat(64);
+  const editorToken = 'b'.repeat(64);
+  const csrf = 'c'.repeat(64);
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+  const csrfHash = hash(csrf);
+  let permissions: Permission[] = [];
+  app.get<AuthRepository>(AUTH_REPOSITORY).session = async (sessionHash) => {
+    const admin = sessionHash === hash(adminToken);
+    return {
+      user: admin
+        ? { id: 1, email: 'admin@example.invalid', role: 'admin', permissions: [] }
+        : { id: 2, email: 'editor@example.invalid', role: 'editor', permissions },
+      csrfHash,
+    };
+  };
+  app.get<UsersRepository>(USERS_REPOSITORY).setPermissions = async (id, grants) => {
+    assert.equal(id, 2);
+    permissions = grants;
+    return true;
+  };
+  const article: News = {
+    id: 1,
+    title: 'Published union headline',
+    body: 'Article body',
+    source: '',
+    category: 'union',
+    status: 'published',
+    imageUrl: null,
+    videoUrl: null,
+    slideSeconds: null,
+    priority: 0,
+    startsAt: null,
+    endsAt: null,
+    publishedAt: new Date('2026-01-01T00:00:00Z'),
+    archivedAt: null,
+  };
+  const news = app.get<NewsRepository>(NEWS_REPOSITORY);
+  news.listNews = async () => [
+    article,
+    { ...article, id: 2, status: 'draft' },
+    { ...article, id: 3, category: 'national' },
+    { ...article, id: 4, archivedAt: new Date() },
+  ];
+  news.headlines = async (ids) =>
+    new Map(ids.filter((id) => id === article.id).map((id) => [id, article.title]));
+  const ticker = app.get<TickerRepository>(TICKER_REPOSITORY);
+  const settings = { ticker: 'Original text', slideSeconds: 5, tickerNewsIds: null as number[] | null };
+  ticker.settings = async () => settings;
+  ticker.saveTicker = async ({ text, newsIds }) => {
+    settings.ticker = text;
+    settings.tickerNewsIds = newsIds;
+  };
+
+  try {
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl() + '/api/';
+    const origin = app.get<AppConfig>(APP_CONFIG).origin;
+    const request = (token: string, path: string, input?: object) =>
+      fetch(base + path, {
+        method: input ? 'PUT' : 'GET',
+        headers: {
+          Cookie: 'union_session=' + token,
+          Origin: origin,
+          'X-CSRF-Token': csrf,
+          'Content-Type': 'application/json',
+        },
+        body: input ? JSON.stringify(input) : undefined,
+      });
+    const grantPath = 'admin/users/2/permissions';
+    const tickerPath = 'admin/ticker';
+    const headlinePath = tickerPath + '/headlines';
+    const update = { text: 'Updated fallback', newsIds: [1] };
+    assert.equal((await request(editorToken, headlinePath)).status, 403);
+    assert.equal((await request(editorToken, tickerPath, update)).status, 403);
+    assert.equal((await request(adminToken, tickerPath)).status, 200);
+    assert.equal((await request(adminToken, grantPath, { permissions: ['ticker.manage'] })).status, 204);
+
+    const me = await request(editorToken, 'auth/me');
+    assert.deepEqual((await me.json()).permissions, ['ticker.manage']);
+    const headlines = await request(editorToken, headlinePath);
+    assert.equal(headlines.status, 200);
+    assert.deepEqual(await headlines.json(), [
+      { id: 1, title: article.title, startsAt: null, endsAt: null },
+    ]);
+    assert.equal((await request(editorToken, tickerPath, { ...update, newsIds: [2] })).status, 400);
+    assert.equal((await request(editorToken, tickerPath, update)).status, 204);
+    assert.deepEqual(await (await request(editorToken, tickerPath)).json(), update);
+    assert.equal((await request(editorToken, 'admin/news')).status, 403);
+    assert.equal((await request(editorToken, 'admin/settings', { slideSeconds: 10 })).status, 403);
+    assert.equal((await request(editorToken, grantPath, { permissions: [] })).status, 403);
+
+    assert.equal((await request(adminToken, grantPath, { permissions: [] })).status, 204);
+    assert.equal((await request(editorToken, tickerPath)).status, 403);
+    assert.equal((await request(editorToken, tickerPath, update)).status, 403);
   } finally {
     await app.close();
   }

@@ -25,7 +25,7 @@ INSERT IGNORE INTO dashboard_users (email, password_hash, role, created_at)
   SELECT email, password_hash, 'admin', created_at FROM admins;
 CREATE TABLE IF NOT EXISTS dashboard_permissions (
   user_id BIGINT UNSIGNED NOT NULL,
-  permission ENUM('news.create','news.update','news.delete','news.archive') NOT NULL,
+  permission ENUM('news.create','news.update','news.delete','news.archive','ticker.manage') NOT NULL,
   PRIMARY KEY (user_id, permission),
   FOREIGN KEY (user_id) REFERENCES dashboard_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

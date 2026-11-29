@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { RowDataPacket } from 'mysql2/promise';
 import { loadConfig } from './core/config/app-config.js';
 import { createMysqlPool } from './core/database/mysql.js';
+import { PERMISSIONS, TICKER_PERMISSION } from './modules/auth/identity.js';
 const pool = createMysqlPool(loadConfig().database);
 
 const lock = 'union-display:schema';
@@ -59,6 +60,13 @@ async function setupDatabase() {
         [table, column],
       );
       if (rows.length === 0) await db.query(sql);
+    }
+    const [permissionColumns] = await db.execute<RowDataPacket[]>(
+      "SELECT COLUMN_TYPE AS columnType FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='dashboard_permissions' AND column_name='permission'",
+    );
+    if (!permissionColumns[0]?.columnType.includes(`'${TICKER_PERMISSION}'`)) {
+      const values = PERMISSIONS.map((permission) => db.escape(permission)).join(',');
+      await db.query(`ALTER TABLE dashboard_permissions MODIFY permission ENUM(${values}) NOT NULL, ALGORITHM=INPLACE, LOCK=NONE`);
     }
     const [displayDefaults] = await db.execute<RowDataPacket[]>(
       "SELECT COLUMN_DEFAULT AS defaultSeconds FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='display_settings' AND column_name='slide_seconds'",

@@ -1,13 +1,15 @@
 import { Body, Controller, Get, HttpCode, Put, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
 import { AdminGuard } from '../auth/admin.guard.js';
+import { TICKER_PERMISSION } from '../auth/identity.js';
+import { PermissionsGuard, RequireAnyPermission } from '../auth/permissions.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { CairoInformationService } from '../feeds/civic.js';
 import { settingsInput, tickerInput, type SettingsInput, type TickerInput } from './ticker.dto.js';
 import { TickerService } from './ticker.service.js';
 
 @Controller('api/admin')
-@UseGuards(SessionGuard, AdminGuard)
+@UseGuards(SessionGuard)
 export class TickerController {
   constructor(
     private readonly display: TickerService,
@@ -15,22 +17,35 @@ export class TickerController {
   ) {}
 
   @Get('settings')
+  @UseGuards(AdminGuard)
   async settings() {
     return { ...(await this.display.settings()), ...(await this.civic.get()) };
   }
 
   @Put('settings')
+  @UseGuards(AdminGuard)
   @HttpCode(204)
   writeSettings(@Body(new ZodValidationPipe(settingsInput)) input: SettingsInput) {
     return this.display.saveSettings(input);
   }
 
+  @Get('ticker/headlines')
+  @UseGuards(PermissionsGuard)
+  @RequireAnyPermission([TICKER_PERMISSION])
+  headlines() {
+    return this.display.headlines();
+  }
+
   @Get('ticker')
+  @UseGuards(PermissionsGuard)
+  @RequireAnyPermission([TICKER_PERMISSION])
   ticker() {
     return this.display.ticker();
   }
 
   @Put('ticker')
+  @UseGuards(PermissionsGuard)
+  @RequireAnyPermission([TICKER_PERMISSION])
   @HttpCode(204)
   writeTicker(@Body(new ZodValidationPipe(tickerInput)) input: TickerInput) {
     return this.display.saveTicker(input);
