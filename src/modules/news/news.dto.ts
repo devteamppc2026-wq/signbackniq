@@ -15,6 +15,7 @@ export const newsInput = z
     imageUrl: z.string().regex(localPhotoPath).nullable().default(null),
     videoUrl: videoUrl.nullable().default(null),
     videoFullscreen: z.boolean().optional(),
+    videoSoundEnabled: z.boolean().optional(),
     slideSeconds: videoSlideSeconds.nullable().default(null),
     priority: z.number().int().min(0).max(999).optional(),
     startsAt: dateTime.nullable().default(null),
@@ -27,6 +28,10 @@ export const newsInput = z
   .refine((row) => !row.videoFullscreen || row.videoUrl !== null, {
     path: ['videoFullscreen'],
     message: 'اختار فيديو عشان تعرضه بملء الشاشة.',
+  })
+  .refine((row) => !row.videoSoundEnabled || row.videoUrl !== null, {
+    path: ['videoSoundEnabled'],
+    message: 'اختار فيديو عشان تشغّل صوته.',
   })
   .refine((row) => !row.videoFullscreen || row.endsAt !== null, {
     path: ['endsAt'],

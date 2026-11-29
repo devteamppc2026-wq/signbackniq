@@ -74,6 +74,14 @@ test('full-screen news requires a video and a scheduled end', () => {
   assert.equal(newsInput.safeParse({ ...clip, videoFullscreen: 'true' }).success, false);
 });
 
+test('video sound can be enabled or disabled only for a video', () => {
+  assert.equal(newsInput.parse({ ...clip, videoSoundEnabled: true }).videoSoundEnabled, true);
+  assert.equal(newsInput.parse({ ...clip, videoSoundEnabled: false }).videoSoundEnabled, false);
+  assert.equal(newsInput.parse(clip).videoSoundEnabled, undefined);
+  assert.equal(newsInput.safeParse({ ...clip, videoUrl: null, videoSoundEnabled: true }).success, false);
+  assert.equal(newsInput.safeParse({ ...clip, videoSoundEnabled: 'true' }).success, false);
+});
+
 test('video can wait for a screen, target all screens or require a specific screen ID', () => {
   assert.equal(scheduleInput.parse({ ...clip, target: 'unassigned' }).screenId, null);
   assert.equal(scheduleInput.parse({ ...clip, target: 'all' }).screenId, null);

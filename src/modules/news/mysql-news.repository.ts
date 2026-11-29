@@ -6,9 +6,12 @@ import type { News, NewsRepository } from './news.repository.js';
 const visible =
   "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)";
 const newsColumns =
-  'id,title,body,source,category,status,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
+  'id,title,body,source,category,status,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,video_sound_enabled AS videoSoundEnabled,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
 
-type NewsRow = Omit<News, 'videoFullscreen'> & { videoFullscreen: number };
+type NewsRow = Omit<News, 'videoFullscreen' | 'videoSoundEnabled'> & {
+  videoFullscreen: number;
+  videoSoundEnabled: number;
+};
 
 export class MysqlNewsRepository implements NewsRepository {
   constructor(private readonly db: Pool) {}
@@ -19,7 +22,11 @@ export class MysqlNewsRepository implements NewsRepository {
       `SELECT ${newsColumns} FROM news ${where} ORDER BY carousel_priority DESC,id ASC`,
       at ? [at, at] : [],
     );
-    return rows.map((row) => ({ ...row, videoFullscreen: row.videoFullscreen === 1 }));
+    return rows.map((row) => ({
+      ...row,
+      videoFullscreen: row.videoFullscreen === 1,
+      videoSoundEnabled: row.videoSoundEnabled === 1,
+    }));
   }
 
   async saveNews(input: NewsInput, id?: number) {
@@ -37,15 +44,16 @@ export class MysqlNewsRepository implements NewsRepository {
     ];
     if (id === undefined) {
       const [result] = await this.db.execute<ResultSetHeader>(
-        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-        [...values, input.priority ?? 0, input.videoFullscreen ?? false],
+        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [...values, input.priority ?? 0, input.videoFullscreen ?? false, input.videoSoundEnabled ?? false],
       );
       return result.insertId;
     }
     const fullscreen = input.videoUrl && input.endsAt ? input.videoFullscreen ?? null : false;
+    const sound = input.videoUrl ? input.videoSoundEnabled ?? null : false;
     const [result] = await this.db.execute<ResultSetHeader>(
-      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen) WHERE id=?',
-      [...values, input.priority ?? null, fullscreen, id],
+      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled) WHERE id=?',
+      [...values, input.priority ?? null, fullscreen, sound, id],
     );
     return result.affectedRows ? id : null;
   }

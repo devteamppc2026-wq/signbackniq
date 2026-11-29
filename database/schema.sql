@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS news (
   image_url VARCHAR(255) NULL,
   video_url VARCHAR(255) NULL,
   video_fullscreen TINYINT(1) NOT NULL DEFAULT 0,
+  video_sound_enabled TINYINT(1) NOT NULL DEFAULT 0,
   starts_at DATETIME(3) NULL,
   ends_at DATETIME(3) NULL,
   slide_seconds SMALLINT UNSIGNED NULL,

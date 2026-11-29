@@ -18,6 +18,11 @@ const additions = [
     sql: 'ALTER TABLE news ADD COLUMN video_fullscreen TINYINT(1) NOT NULL DEFAULT 0',
   },
   {
+    table: 'news',
+    column: 'video_sound_enabled',
+    sql: 'ALTER TABLE news ADD COLUMN video_sound_enabled TINYINT(1) NOT NULL DEFAULT 0',
+  },
+  {
     table: 'display_settings',
     column: 'ticker_news_ids',
     sql: 'ALTER TABLE display_settings ADD COLUMN ticker_news_ids JSON NULL',
