@@ -6,18 +6,20 @@ import type { News, NewsRepository } from './news.repository.js';
 const visible =
   "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)";
 const newsColumns =
-  'id,title,body,source,category,status,image_url AS imageUrl,video_url AS videoUrl,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
+  'id,title,body,source,category,status,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
+
+type NewsRow = Omit<News, 'videoFullscreen'> & { videoFullscreen: number };
 
 export class MysqlNewsRepository implements NewsRepository {
   constructor(private readonly db: Pool) {}
 
   async listNews(at?: Date) {
     const where = at ? 'WHERE ' + visible : '';
-    const [rows] = await this.db.execute<MysqlRow<News>[]>(
+    const [rows] = await this.db.execute<MysqlRow<NewsRow>[]>(
       `SELECT ${newsColumns} FROM news ${where} ORDER BY carousel_priority DESC,id ASC`,
       at ? [at, at] : [],
     );
-    return rows;
+    return rows.map((row) => ({ ...row, videoFullscreen: row.videoFullscreen === 1 }));
   }
 
   async saveNews(input: NewsInput, id?: number) {
@@ -35,14 +37,15 @@ export class MysqlNewsRepository implements NewsRepository {
     ];
     if (id === undefined) {
       const [result] = await this.db.execute<ResultSetHeader>(
-        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-        [...values, input.priority ?? 0],
+        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        [...values, input.priority ?? 0, input.videoFullscreen ?? false],
       );
       return result.insertId;
     }
+    const fullscreen = input.videoUrl && input.endsAt ? input.videoFullscreen ?? null : false;
     const [result] = await this.db.execute<ResultSetHeader>(
-      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority) WHERE id=?',
-      [...values, input.priority ?? null, id],
+      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen) WHERE id=?',
+      [...values, input.priority ?? null, fullscreen, id],
     );
     return result.affectedRows ? id : null;
   }

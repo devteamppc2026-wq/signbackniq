@@ -66,6 +66,14 @@ test('video stories can use their full duration outside the range for text and p
   );
 });
 
+test('full-screen news requires a video and a scheduled end', () => {
+  assert.equal(newsInput.parse({ ...clip, videoFullscreen: true }).videoFullscreen, true);
+  assert.equal(newsInput.parse(clip).videoFullscreen, undefined);
+  assert.equal(newsInput.safeParse({ ...clip, videoUrl: null, videoFullscreen: true }).success, false);
+  assert.equal(newsInput.safeParse({ ...clip, endsAt: null, videoFullscreen: true }).success, false);
+  assert.equal(newsInput.safeParse({ ...clip, videoFullscreen: 'true' }).success, false);
+});
+
 test('video can wait for a screen, target all screens or require a specific screen ID', () => {
   assert.equal(scheduleInput.parse({ ...clip, target: 'unassigned' }).screenId, null);
   assert.equal(scheduleInput.parse({ ...clip, target: 'all' }).screenId, null);
