@@ -1,3 +1,4 @@
+import { mysqlExecutor } from '../../core/database/mysql-transaction.js';
 import type { Pool, ResultSetHeader } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
 import type { NewsInput } from './news.dto.js';
@@ -43,7 +44,7 @@ export class MysqlNewsRepository implements NewsRepository {
       input.endsAt,
     ];
     if (id === undefined) {
-      const [result] = await this.db.execute<ResultSetHeader>(
+      const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
         'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
         [...values, input.priority ?? 0, input.videoFullscreen ?? false, input.videoSoundEnabled ?? false],
       );
@@ -51,7 +52,7 @@ export class MysqlNewsRepository implements NewsRepository {
     }
     const fullscreen = input.videoUrl && input.endsAt ? input.videoFullscreen ?? null : false;
     const sound = input.videoUrl ? input.videoSoundEnabled ?? null : false;
-    const [result] = await this.db.execute<ResultSetHeader>(
+    const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
       'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled) WHERE id=?',
       [...values, input.priority ?? null, fullscreen, sound, id],
     );
@@ -59,7 +60,7 @@ export class MysqlNewsRepository implements NewsRepository {
   }
 
   async archiveNews(id: number, archivedAt: Date | null) {
-    const [result] = await this.db.execute<ResultSetHeader>(
+    const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
       'UPDATE news SET archived_at=? WHERE id=?',
       [archivedAt, id],
     );
@@ -67,7 +68,7 @@ export class MysqlNewsRepository implements NewsRepository {
   }
 
   async removeNews(id: number) {
-    const [result] = await this.db.execute<ResultSetHeader>('DELETE FROM news WHERE id=?', [id]);
+    const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>('DELETE FROM news WHERE id=?', [id]);
     return result.affectedRows > 0;
   }
 

@@ -25,7 +25,7 @@ INSERT IGNORE INTO dashboard_users (email, password_hash, role, created_at)
   SELECT email, password_hash, 'admin', created_at FROM admins;
 CREATE TABLE IF NOT EXISTS dashboard_permissions (
   user_id BIGINT UNSIGNED NOT NULL,
-  permission ENUM('news.create','news.update','news.delete','news.archive','ticker.manage') NOT NULL,
+  permission ENUM('news.create','news.update','news.delete','news.archive','ticker.manage','audit.view') NOT NULL,
   PRIMARY KEY (user_id, permission),
   FOREIGN KEY (user_id) REFERENCES dashboard_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -37,6 +37,16 @@ CREATE TABLE IF NOT EXISTS dashboard_sessions (
   FOREIGN KEY (user_id) REFERENCES dashboard_users(id) ON DELETE CASCADE,
   INDEX dashboard_sessions_expiry (expires_at)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS audit_events (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  action VARCHAR(40) CHARACTER SET ascii NOT NULL,
+  actor_id BIGINT UNSIGNED NOT NULL,
+  actor_email VARCHAR(254) NOT NULL,
+  target_id BIGINT UNSIGNED NULL,
+  permissions JSON NULL,
+  occurred_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  INDEX audit_action_id (action, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS news (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   title VARCHAR(180) NOT NULL,

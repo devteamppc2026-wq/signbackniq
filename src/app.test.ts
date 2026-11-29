@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createApplication } from './app.js';
+import { createApplication as createNestApplication } from './app.js';
 import { APP_CONFIG, type AppConfig } from './core/config/app-config.js';
 import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -9,6 +9,21 @@ import type { Permission } from './modules/auth/identity.js';
 import { NEWS_REPOSITORY, type News, type NewsRepository } from './modules/news/news.repository.js';
 import { TICKER_REPOSITORY, type TickerRepository } from './modules/ticker/ticker.repository.js';
 import { USERS_REPOSITORY, type UsersRepository } from './modules/users/users.repository.js';
+import { AUDIT_REPOSITORY, type AuditEvent, type AuditRepository } from './modules/audit/audit.repository.js';
+
+async function createApplication() {
+  const app = await createNestApplication();
+  const audit = app.get<AuditRepository>(AUDIT_REPOSITORY);
+  const events: AuditEvent[] = [];
+  audit.atomic = (run) => run();
+  audit.append = async (entry) => {
+    events.push({ ...entry, id: events.length + 1, occurredAt: new Date() });
+  };
+  audit.list = async (limit, before, action) => events.filter((event) =>
+    (before === undefined || event.id < before) && (!action || event.action === action),
+  ).reverse().slice(0, limit);
+  return app;
+}
 
 test('the backend serves APIs and media routes, guards admin endpoints, and validates public inputs', async () => {
   const app = await createApplication();
@@ -28,7 +43,7 @@ test('the backend serves APIs and media routes, guards admin endpoints, and vali
       assert.equal((await fetch(base + path)).status, 404, path);
     }
 
-    for (const route of ['news', 'settings', 'ticker', 'ticker/headlines', 'screens', 'video-schedules', 'users']) {
+    for (const route of ['news', 'settings', 'ticker', 'ticker/headlines', 'screens', 'video-schedules', 'users', 'audit']) {
       const result = await fetch(base + '/api/admin/' + route);
       assert.equal(result.status, 401, route);
       assert.equal(result.headers.get('cache-control'), 'no-store');
@@ -114,7 +129,7 @@ test('editors need the exact news permission and admin-only routes stay restrict
   }
 });
 
-test('an admin can grant and revoke ticker access independently of news and display settings', async () => {
+test('an admin can grant and revoke ticker and audit access independently', async () => {
   const app = await createApplication();
   const adminToken = 'a'.repeat(64);
   const editorToken = 'b'.repeat(64);
@@ -210,6 +225,26 @@ test('an admin can grant and revoke ticker access independently of news and disp
     assert.equal((await request(adminToken, grantPath, { permissions: [] })).status, 204);
     assert.equal((await request(editorToken, tickerPath)).status, 403);
     assert.equal((await request(editorToken, tickerPath, update)).status, 403);
+
+    const auditPath = 'admin/audit';
+    assert.equal((await request(editorToken, auditPath)).status, 403);
+    assert.equal((await request(adminToken, auditPath)).status, 200);
+    assert.equal((await request(adminToken, grantPath, { permissions: ['audit.view'] })).status, 204);
+    assert.equal((await request(editorToken, grantPath, { permissions: [] })).status, 403);
+    assert.equal((await request(editorToken, tickerPath)).status, 403);
+    assert.equal((await request(editorToken, auditPath + '?before=bad')).status, 400);
+    const auditResponse = await request(editorToken, auditPath + '?action=ticker.update');
+    assert.equal(auditResponse.status, 200);
+    assert.equal(auditResponse.headers.get('cache-control'), 'no-store');
+    const auditPage = await auditResponse.json();
+    assert.equal(auditPage.events.length, 1);
+    assert.equal(auditPage.events[0].actorEmail, 'editor@example.invalid');
+    assert.equal(auditPage.events[0].action, 'ticker.update');
+    const grants = await (await request(adminToken, auditPath + '?action=user.permissions')).json();
+    assert.equal(grants.events[0].targetId, 2);
+    assert.deepEqual(grants.events[0].permissions, ['audit.view']);
+    assert.equal((await request(adminToken, grantPath, { permissions: [] })).status, 204);
+    assert.equal((await request(editorToken, auditPath)).status, 403);
   } finally {
     await app.close();
   }

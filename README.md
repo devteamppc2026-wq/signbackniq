@@ -67,7 +67,8 @@ Vercel Functions بتقبل طلبات بحجم 4.5 MB افتراضيًا. ال�
 | `GET /api/display?screen=main` | نفس بيانات الشاشة مع الطقس ومواقيت الصلاة بالشكل اللي يناسب الواجهة الحالية. |
 | `GET /api/news/petroleum` و`GET /api/prices/petroleum` | التغذيات الخارجية الموجودة. |
 | `POST /api/auth/login` و`GET /api/auth/me` و`POST /api/auth/logout` | جلسة الإدارة. |
-| `GET/POST /api/admin/users` و`PUT /api/admin/users/:id/permissions` | إنشاء محرر وعرض الحسابات وتعديل صلاحيات الأخبار. |
+| `GET/POST /api/admin/users` و`PUT /api/admin/users/:id/permissions` | إنشاء محرر وعرض الحسابات وتعديل الصلاحيات. |
+| `GET /api/admin/audit` | سجل النشاط للمدير أو صاحب صلاحية `audit.view`. يدعم الفلترة بـ`action` والانتقال للأقدم بـ`before` باستخدام قيمة `next` من الرد. |
 | `GET/POST /api/admin/news` و`PUT /api/admin/news/:id` | عرض الأخبار وإضافتها وتعديلها. |
 | `POST /api/admin/news/:id/archive` و`POST /api/admin/news/:id/restore` | الأرشفة والاسترجاع. |
 | `GET/PUT /api/admin/ticker` | نص الشريط ومعرّفات الأخبار المختارة. |

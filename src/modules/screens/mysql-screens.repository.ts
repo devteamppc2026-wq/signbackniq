@@ -1,3 +1,4 @@
+import { mysqlExecutor } from '../../core/database/mysql-transaction.js';
 import type { Pool, ResultSetHeader } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
 import type { ScreenInput } from './screens.dto.js';
@@ -23,7 +24,7 @@ export class MysqlScreensRepository implements ScreensRepository {
 
   async addScreen(input: ScreenInput) {
     try {
-      const [result] = await this.db.execute<ResultSetHeader>(
+      const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
         'INSERT INTO display_screens (screen_key,name) VALUES (?,?)',
         [input.key, input.name],
       );

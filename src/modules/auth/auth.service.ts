@@ -27,7 +27,7 @@ export class AuthService {
       digest(csrf),
       isToken(previous) ? digest(previous) : undefined,
     );
-    return { session, csrf, email };
+    return { session, csrf, email, accountId: account.id };
   }
 
   async authorize(token: unknown, csrf: unknown, write: boolean) {

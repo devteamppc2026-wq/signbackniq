@@ -14,6 +14,7 @@ import { routeId } from '../../common/input-fields.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { PermissionsGuard, RequireAnyPermission } from '../auth/permissions.guard.js';
 import { NEWS_PERMISSIONS } from '../auth/identity.js';
+import { TrackAudit } from '../audit/audit.interceptor.js';
 import { createNewsInput, newsInput, type NewsInput } from './news.dto.js';
 import { NewsService } from './news.service.js';
 
@@ -29,12 +30,14 @@ export class NewsController {
   }
 
   @Post()
+  @TrackAudit('news.create')
   @RequireAnyPermission(['news.create'])
   create(@Body(new ZodValidationPipe(createNewsInput)) input: NewsInput) {
     return this.news.save(input);
   }
 
   @Put(':id')
+  @TrackAudit('news.update')
   @RequireAnyPermission(['news.update'])
   @HttpCode(204)
   async edit(
@@ -45,6 +48,7 @@ export class NewsController {
   }
 
   @Post(':id/archive')
+  @TrackAudit('news.archive')
   @RequireAnyPermission(['news.archive'])
   @HttpCode(204)
   archive(@Param('id', new ZodValidationPipe(routeId)) id: number) {
@@ -52,6 +56,7 @@ export class NewsController {
   }
 
   @Post(':id/restore')
+  @TrackAudit('news.restore')
   @RequireAnyPermission(['news.archive'])
   @HttpCode(204)
   restore(@Param('id', new ZodValidationPipe(routeId)) id: number) {
@@ -59,6 +64,7 @@ export class NewsController {
   }
 
   @Delete(':id')
+  @TrackAudit('news.delete')
   @RequireAnyPermission(['news.delete'])
   @HttpCode(204)
   remove(@Param('id', new ZodValidationPipe(routeId)) id: number) {

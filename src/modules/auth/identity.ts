@@ -5,7 +5,8 @@ export const NEWS_PERMISSIONS = [
   'news.archive',
 ] as const;
 export const TICKER_PERMISSION = 'ticker.manage';
-export const PERMISSIONS = [...NEWS_PERMISSIONS, TICKER_PERMISSION] as const;
+export const AUDIT_PERMISSION = 'audit.view';
+export const PERMISSIONS = [...NEWS_PERMISSIONS, TICKER_PERMISSION, AUDIT_PERMISSION] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 export type Role = 'admin' | 'editor';
 export type UserIdentity = { id: number; email: string; role: Role; permissions: Permission[] };

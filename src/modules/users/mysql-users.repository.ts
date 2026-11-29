@@ -1,5 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
+import { mysqlTransaction } from '../../core/database/mysql-transaction.js';
 import { toIdentity, type Permission, type Role } from '../auth/identity.js';
 import type { UsersRepository } from './users.repository.js';
 
@@ -24,7 +25,7 @@ export class MysqlUsersRepository implements UsersRepository {
 
   async createEditor(email: string, hash: string, permissions: Permission[]) {
     try {
-      return await this.transaction(async (connection) => {
+      return await mysqlTransaction(this.db, async (connection) => {
         const [result] = await connection.execute<ResultSetHeader>(
           "INSERT INTO dashboard_users (email,password_hash,role) VALUES (?,?,'editor')",
           [email, hash],
@@ -39,7 +40,7 @@ export class MysqlUsersRepository implements UsersRepository {
   }
 
   async setPermissions(id: number, permissions: Permission[]) {
-    return this.transaction(async (connection) => {
+    return mysqlTransaction(this.db, async (connection) => {
       const [rows] = await connection.execute<MysqlRow<{ id: number }>[]>(
         "SELECT id FROM dashboard_users WHERE id=? AND role='editor' FOR UPDATE",
         [id],
@@ -79,20 +80,5 @@ export class MysqlUsersRepository implements UsersRepository {
       `INSERT INTO dashboard_permissions (user_id,permission) VALUES ${placeholders}`,
       permissions.flatMap((permission) => [id, permission]),
     );
-  }
-
-  private async transaction<R>(operation: (connection: PoolConnection) => Promise<R>) {
-    const connection = await this.db.getConnection();
-    try {
-      await connection.beginTransaction();
-      const result = await operation(connection);
-      await connection.commit();
-      return result;
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
   }
 }

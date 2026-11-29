@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Put, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
 import { AdminGuard } from '../auth/admin.guard.js';
+import { TrackAudit } from '../audit/audit.interceptor.js';
 import { TICKER_PERMISSION } from '../auth/identity.js';
 import { PermissionsGuard, RequireAnyPermission } from '../auth/permissions.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
@@ -23,6 +24,7 @@ export class TickerController {
   }
 
   @Put('settings')
+  @TrackAudit('settings.update')
   @UseGuards(AdminGuard)
   @HttpCode(204)
   writeSettings(@Body(new ZodValidationPipe(settingsInput)) input: SettingsInput) {
@@ -44,6 +46,7 @@ export class TickerController {
   }
 
   @Put('ticker')
+  @TrackAudit('ticker.update')
   @UseGuards(PermissionsGuard)
   @RequireAnyPermission([TICKER_PERMISSION])
   @HttpCode(204)

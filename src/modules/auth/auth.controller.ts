@@ -3,6 +3,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { APP_CONFIG, type AppConfig } from '../../core/config/app-config.js';
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
+import { TrackAudit } from '../audit/audit.interceptor.js';
 import { isFirebaseDashboardOrigin, isFirebaseSignInOrigin } from '../../common/http/frontend-origins.js';
 import { loginInput, type LoginInput } from './auth.dto.js';
 import { SessionGuard } from './session.guard.js';
@@ -23,13 +24,15 @@ export class AuthController {
   }
 
   @Post('login')
+  @TrackAudit('auth.login')
   @HttpCode(200)
   async login(
     @Body(new ZodValidationPipe(loginInput)) body: LoginInput,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { session, csrf, email } = await this.auth.login(body, requestSession(request));
+    const { session, csrf, email, accountId } = await this.auth.login(body, requestSession(request));
+    response.locals.auditActor = { id: accountId, email };
     if (isFirebaseSignInOrigin(request.get('origin'))) {
       const { session: sessionName, csrf: csrfName, options } = directDashboardCookies;
       response.cookie(sessionName, session, { ...options, maxAge: ttl });
@@ -55,6 +58,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @TrackAudit('auth.logout')
   @UseGuards(SessionGuard)
   @HttpCode(204)
   async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {

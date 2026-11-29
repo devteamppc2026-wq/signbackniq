@@ -1,3 +1,4 @@
+import { mysqlExecutor } from '../../core/database/mysql-transaction.js';
 import type { Pool, ResultSetHeader } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
 import type { ScheduleInput } from './video-schedules.dto.js';
@@ -40,13 +41,13 @@ export class MysqlVideoSchedulesRepository implements VideoSchedulesRepository {
       input.endsAt,
     ];
     if (id === undefined) {
-      const [result] = await this.db.execute<ResultSetHeader>(
+      const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
         'INSERT INTO display_video_schedules (title,video_url,target,screen_id,starts_at,ends_at) VALUES (?,?,?,?,?,?)',
         values,
       );
       return result.insertId;
     }
-    const [result] = await this.db.execute<ResultSetHeader>(
+    const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
       'UPDATE display_video_schedules SET title=?,video_url=?,target=?,screen_id=?,starts_at=?,ends_at=? WHERE id=? AND cancelled_at IS NULL',
       [...values, id],
     );
@@ -54,7 +55,7 @@ export class MysqlVideoSchedulesRepository implements VideoSchedulesRepository {
   }
 
   async cancelSchedule(id: number, at: Date) {
-    const [result] = await this.db.execute<ResultSetHeader>(
+    const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
       'UPDATE display_video_schedules SET cancelled_at=COALESCE(cancelled_at, ?) WHERE id=?',
       [at, id],
     );

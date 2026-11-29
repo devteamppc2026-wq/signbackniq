@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, UseGuards } from '@n
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
 import { routeId } from '../../common/input-fields.js';
 import { AdminGuard } from '../auth/admin.guard.js';
+import { TrackAudit } from '../audit/audit.interceptor.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import {
   createUserInput,
@@ -22,11 +23,13 @@ export class UsersController {
   }
 
   @Post()
+  @TrackAudit('user.create')
   create(@Body(new ZodValidationPipe(createUserInput)) input: CreateUserInput) {
     return this.users.create(input);
   }
 
   @Put(':id/permissions')
+  @TrackAudit('user.permissions')
   @HttpCode(204)
   setPermissions(
     @Param('id', new ZodValidationPipe(routeId)) id: number,

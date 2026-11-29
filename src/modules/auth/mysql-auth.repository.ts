@@ -1,4 +1,5 @@
 import type { Pool, RowDataPacket } from 'mysql2/promise';
+import { mysqlExecutor, mysqlTransaction } from '../../core/database/mysql-transaction.js';
 import type { AuthRepository } from './auth.repository.js';
 import { toIdentity, type Permission, type Role } from './identity.js';
 
@@ -6,7 +7,7 @@ export class MysqlAuthRepository implements AuthRepository {
   constructor(private readonly db: Pool) {}
 
   async account(email: string) {
-    const [rows] = await this.db.execute<(RowDataPacket & { id: number; passwordHash: string })[]>(
+    const [rows] = await mysqlExecutor(this.db).execute<(RowDataPacket & { id: number; passwordHash: string })[]>(
       'SELECT id,password_hash AS passwordHash FROM dashboard_users WHERE email=?',
       [email],
     );
@@ -35,9 +36,7 @@ export class MysqlAuthRepository implements AuthRepository {
   }
 
   async createSession(tokenHash: string, userId: number, csrfHash: string, previousHash?: string) {
-    const connection = await this.db.getConnection();
-    try {
-      await connection.beginTransaction();
+    await mysqlTransaction(this.db, async (connection) => {
       if (previousHash)
         await connection.execute('DELETE FROM dashboard_sessions WHERE token_hash=?', [
           previousHash,
@@ -47,16 +46,10 @@ export class MysqlAuthRepository implements AuthRepository {
         'INSERT INTO dashboard_sessions (token_hash,user_id,csrf_hash,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR))',
         [tokenHash, userId, csrfHash],
       );
-      await connection.commit();
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
+    });
   }
 
   async removeSession(tokenHash: string) {
-    await this.db.execute('DELETE FROM dashboard_sessions WHERE token_hash=?', [tokenHash]);
+    await mysqlExecutor(this.db).execute('DELETE FROM dashboard_sessions WHERE token_hash=?', [tokenHash]);
   }
 }

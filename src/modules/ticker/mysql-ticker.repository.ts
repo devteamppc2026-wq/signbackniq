@@ -1,3 +1,4 @@
+import { mysqlExecutor } from '../../core/database/mysql-transaction.js';
 import type { Pool } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
 import type { SettingsInput, TickerInput } from './ticker.dto.js';
@@ -16,19 +17,19 @@ export class MysqlTickerRepository implements TickerRepository {
 
   async saveSettings(input: SettingsInput) {
     if (input.ticker === undefined) {
-      await this.db.execute('UPDATE display_settings SET slide_seconds=? WHERE id=1', [
+      await mysqlExecutor(this.db).execute('UPDATE display_settings SET slide_seconds=? WHERE id=1', [
         input.slideSeconds,
       ]);
       return;
     }
-    await this.db.execute(
+    await mysqlExecutor(this.db).execute(
       'UPDATE display_settings SET ticker=?,slide_seconds=?,ticker_news_ids=NULL WHERE id=1',
       [input.ticker, input.slideSeconds],
     );
   }
 
   async saveTicker(input: TickerInput) {
-    await this.db.execute('UPDATE display_settings SET ticker=?,ticker_news_ids=? WHERE id=1', [
+    await mysqlExecutor(this.db).execute('UPDATE display_settings SET ticker=?,ticker_news_ids=? WHERE id=1', [
       input.text,
       input.newsIds && JSON.stringify(input.newsIds),
     ]);
