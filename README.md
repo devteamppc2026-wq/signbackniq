@@ -48,7 +48,7 @@ npm start
 
 لو قاعدة البيانات جديدة شغّل `npm run db:setup` من جهاز موثوق متصل بيها، واستخدم `npm run seed:admin` لو محتاج تنشئ مدير. بعد النشر اختبر `/api/health` ثم `/api/screens/main/feed`.
 
-Vercel Functions بتقبل طلبات بحجم 4.5 MB افتراضيًا. رفع المرفقات الأكبر من الحد يحتاج رفع مباشر إلى Cloudinary. [حدود Vercel Functions](https://vercel.com/docs/functions/limitations#request-body-size)
+Vercel Functions بتقبل طلبات بحجم 4.5 MB افتراضيًا. الداشبورد بيرفع الفيديو المجهّز مباشرةً إلى Cloudinary بحد ١٠٠ ميجابايت للخطة المجانية. [حدود Vercel Functions](https://vercel.com/docs/functions/limitations#request-body-size)
 
 ## قواعد العرض
 
@@ -74,7 +74,9 @@ Vercel Functions بتقبل طلبات بحجم 4.5 MB افتراضيًا. رف�
 | `GET/POST /api/admin/screens` | تسجيل الشاشات وعرضها. |
 | `GET/POST /api/admin/video-schedules` و`PUT/DELETE /api/admin/video-schedules/:id` | إضافة جدول، تعديله أو إلغاؤه. |
 | `POST /api/admin/uploads` و`POST /api/admin/uploads/video` | رفع الصورة كحقل `image` أو الفيديو كحقل `video` باستخدام multipart. |
+| `POST /api/admin/uploads/video/direct` | يجهّز تصريح رفع مباشر لفيديو MP4 بعد التحقق من الحجم المرسل في `bytes`. |
+| `POST /api/admin/uploads/video/direct/complete` | يستقبل تصريح الرفع ويتحقق من الملف المرفوع ويرجع رابط الفيديو ومدته. |
 
-طلبات الإدارة تحتاج جلسة صالحة. الطلبات اللي بتغير البيانات تحتاج كمان قيمة `union_csrf` في هيدر `X-CSRF-Token` وعنوان مطابق للإعداد. ملفات Cloudinary بتتقدّم من عنوان محلي مع دعم طلبات أجزاء الفيديو. الصور لحد 5 ميجابايت، والفيديو لحد 25 ميجابايت.
+طلبات الإدارة تحتاج جلسة صالحة. الطلبات اللي بتغير البيانات تحتاج كمان قيمة `union_csrf` في هيدر `X-CSRF-Token` وعنوان مطابق للإعداد. رابط الفيديو المخزّن محلي، وإضافة `?cdn=1` في رابط التشغيل بتوجّه المتصفح إلى Cloudinary. مسار الرفع القديم باستخدام multipart حدّه ٢٥ ميجابايت للفيديو و٥ ميجابايت للصورة داخل الباك إند.
 
 شغّل `npm run build` للبناء و`npm test` للاختبارات.

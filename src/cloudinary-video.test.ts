@@ -16,7 +16,7 @@ test('a ready video is recovered after the upload response drops and reused on r
       throw new TypeError('Lost upload response');
     }
     if (!publicId) return new Response(null, { status: 404 });
-    assert.ok(url.endsWith('/' + encodeURIComponent(publicId)));
+    assert.ok(url.endsWith('/' + encodeURIComponent(publicId) + '?media_metadata=true'));
     return Response.json({
       public_id: publicId,
       format: 'mp4',

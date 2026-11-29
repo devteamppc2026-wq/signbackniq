@@ -1,9 +1,14 @@
-import { Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Post, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
+import type { UserIdentity } from '../auth/identity.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { PermissionsGuard, RequireAnyPermission } from '../auth/permissions.guard.js';
 import { MediaService } from './media.service.js';
+import type { VideoUploadTicket } from './media.storage.js';
 import { UploadFilePipe } from './upload-file.pipe.js';
+import { confirmVideoInput, prepareVideoInput } from './video-upload.dto.js';
 
 const imageFile = new UploadFilePipe(
   ['image/jpeg', 'image/png', 'image/webp'],
@@ -15,13 +20,12 @@ const videoFile = new UploadFilePipe(
 );
 
 @Controller('api/admin/uploads')
-@UseGuards(SessionGuard)
+@UseGuards(SessionGuard, PermissionsGuard)
+@RequireAnyPermission(['news.create', 'news.update'])
 export class UploadController {
   constructor(private readonly media: MediaService) {}
 
   @Post()
-  @UseGuards(PermissionsGuard)
-  @RequireAnyPermission(['news.create', 'news.update'])
   @UseInterceptors(
     FileInterceptor('image', { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } }),
   )
@@ -30,12 +34,26 @@ export class UploadController {
   }
 
   @Post('video')
-  @UseGuards(PermissionsGuard)
-  @RequireAnyPermission(['news.create', 'news.update'])
   @UseInterceptors(
     FileInterceptor('video', { limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 0 } }),
   )
   video(@UploadedFile(videoFile) buffer: Buffer) {
     return this.media.storeVideo(buffer);
+  }
+
+  @Post('video/direct')
+  prepareVideo(
+    @Body(new ZodValidationPipe(prepareVideoInput)) body: { bytes: number },
+    @Res({ passthrough: true }) response: Response<unknown, { user: UserIdentity }>,
+  ) {
+    return this.media.prepareVideoUpload(response.locals.user.id, body.bytes);
+  }
+
+  @Post('video/direct/complete')
+  confirmVideo(
+    @Body(new ZodValidationPipe(confirmVideoInput)) ticket: VideoUploadTicket,
+    @Res({ passthrough: true }) response: Response<unknown, { user: UserIdentity }>,
+  ) {
+    return this.media.confirmVideoUpload(response.locals.user.id, ticket);
   }
 }

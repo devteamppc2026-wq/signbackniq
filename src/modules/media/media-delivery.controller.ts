@@ -13,6 +13,13 @@ export class MediaDeliveryController {
     @Req() request: Request,
     @Res() response: Response,
   ) {
+    if (request.query.cdn === '1') {
+      const url = this.media.videoDeliveryUrl(filename);
+      if (url) {
+        response.redirect(307, url);
+        return;
+      }
+    }
     const abort = new AbortController();
     const cancel = () => abort.abort();
     response.once('close', cancel);

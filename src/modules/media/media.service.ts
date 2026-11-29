@@ -10,9 +10,11 @@ import {
   IMAGE_STORAGE,
   InvalidImageError,
   InvalidVideoError,
+  InvalidVideoUploadTicketError,
   VideoUploadUnconfirmedError,
   type CloudMediaStorage,
   type ImageStorage,
+  type VideoUploadTicket,
 } from './media.storage.js';
 
 @Injectable()
@@ -32,11 +34,35 @@ export class MediaService {
   }
 
   async storeVideo(buffer: Buffer) {
+    return this.saveVideo(() => this.videoStorage().storeVideo(buffer));
+  }
+
+  prepareVideoUpload(userId: number, bytes: number) {
+    return this.videoStorage().prepareVideoUpload(userId, bytes);
+  }
+
+  async confirmVideoUpload(userId: number, ticket: VideoUploadTicket) {
+    return this.saveVideo(() => this.videoStorage().confirmVideoUpload(userId, ticket));
+  }
+
+  videoDeliveryUrl(filename: string) {
+    const match = cloudFilename.exec(filename);
+    return match?.[1] && match[2] === 'mp4' ? this.cloud?.deliveryUrl(match[1], 'mp4') : undefined;
+  }
+
+  private videoStorage() {
     if (!this.cloud) throw new ServiceUnavailableException('رفع الفيديو مش متاح دلوقتي.');
+    return this.cloud;
+  }
+
+  private async saveVideo<T>(save: () => Promise<T>) {
     try {
-      return await this.cloud.storeVideo(buffer);
+      return await save();
     } catch (error) {
       if (error instanceof InvalidVideoError) throw new BadRequestException('ملف الفيديو مش صالح.');
+      if (error instanceof InvalidVideoUploadTicketError) {
+        throw new BadRequestException('تصريح الرفع انتهى أو مش صالح. ارفع الفيديو مرة تانية.');
+      }
       if (error instanceof VideoUploadUnconfirmedError) {
         throw new ServiceUnavailableException(
           'لسه ما قدرناش نأكد جاهزية الفيديو. حاول تحفظ تاني بنفس الملف.',

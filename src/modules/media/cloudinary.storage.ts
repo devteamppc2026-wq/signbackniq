@@ -1,11 +1,13 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { encodeWebp } from './sharp-image.storage.js';
 import {
   InvalidVideoError,
+  InvalidVideoUploadTicketError,
   VideoUploadUnconfirmedError,
   type CloudMediaStorage,
   type MediaExtension,
+  type VideoUploadTicket,
 } from './media.storage.js';
 
 type CloudinaryCredentials = { cloudName: string; apiKey: string; apiSecret: string };
@@ -16,11 +18,13 @@ type CloudinaryAsset = {
   width?: number;
   height?: number;
   duration?: number;
+  bytes?: number;
 };
 
 const namespace = 'union-display';
 const videoUploadTimeout = process.env.VERCEL === '1' ? 280_000 : 300_000;
 const videoCheckInterval = 8_000;
+const ticketLifetimeSeconds = 60 * 60;
 
 function videoId(buffer: Buffer, secret: string) {
   const hex = createHmac('sha256', secret)
@@ -88,9 +92,49 @@ export class CloudinaryMedia implements CloudMediaStorage {
     }
   }
 
+  prepareVideoUpload(userId: number, bytes: number) {
+    const id = randomUUID();
+    const timestamp = Math.floor(Date.now() / 1000);
+    return {
+      endpoint: `https://api.cloudinary.com/v1_1/${this.credentials.cloudName}/video/upload`,
+      fields: this.signedFields({
+        allowed_formats: 'mp4',
+        overwrite: 'false',
+        public_id: `${namespace}/${id}`,
+        timestamp: String(timestamp),
+      }),
+      ticket: { id, bytes, timestamp, token: this.videoTicketToken(userId, id, bytes, timestamp) },
+    };
+  }
+
+  async confirmVideoUpload(userId: number, ticket: VideoUploadTicket) {
+    const { id, bytes, timestamp, token } = ticket;
+    const elapsed = Math.floor(Date.now() / 1000) - timestamp;
+    const expected = this.videoTicketToken(userId, id, bytes, timestamp);
+    if (
+      elapsed < 0 ||
+      elapsed >= ticketLifetimeSeconds ||
+      !timingSafeEqual(Buffer.from(token, 'hex'), Buffer.from(expected, 'hex'))
+    ) {
+      throw new InvalidVideoUploadTicketError();
+    }
+
+    const asset = await this.readVideoAsset(id, AbortSignal.timeout(5_000));
+    if (!asset) throw new VideoUploadUnconfirmedError();
+    const duration = videoDuration(asset);
+    if (duration === null || asset.bytes !== bytes) throw new InvalidVideoError();
+    return { url: `/uploads/cloud/${id}.mp4`, duration };
+  }
+
   deliveryUrl(id: string, extension: MediaExtension) {
     const resource = extension === 'mp4' ? 'video' : 'image';
     return `https://res.cloudinary.com/${this.credentials.cloudName}/${resource}/upload/${namespace}/${id}.${extension}`;
+  }
+
+  private videoTicketToken(userId: number, id: string, bytes: number, timestamp: number) {
+    return createHmac('sha256', this.credentials.apiSecret)
+      .update(`union-display/direct-video:${userId}:${id}:${bytes}:${timestamp}`)
+      .digest('hex');
   }
 
   private async waitForVideoDuration(id: string, signal: AbortSignal) {
@@ -103,9 +147,14 @@ export class CloudinaryMedia implements CloudMediaStorage {
   }
 
   private async readVideoDuration(id: string, signal: AbortSignal) {
+    const asset = await this.readVideoAsset(id, signal);
+    return asset ? videoDuration(asset) : null;
+  }
+
+  private async readVideoAsset(id: string, signal: AbortSignal) {
     const { cloudName, apiKey, apiSecret } = this.credentials;
     const publicId = `${namespace}/${id}`;
-    const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/resources/video/upload/${encodeURIComponent(publicId)}`;
+    const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/resources/video/upload/${encodeURIComponent(publicId)}?media_metadata=true`;
     try {
       const response = await fetch(endpoint, {
         headers: {
@@ -122,15 +171,28 @@ export class CloudinaryMedia implements CloudMediaStorage {
       return asset.public_id === publicId &&
         asset.resource_type === 'video' &&
         asset.format === 'mp4'
-        ? videoDuration(asset)
+        ? asset
         : null;
     } catch {
       return null;
     }
   }
 
+  private signedFields<Params extends Record<string, string>>(params: Params) {
+    const { apiKey, apiSecret } = this.credentials;
+    const signable = Object.entries(params)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, value]) => `${key}=${value}`)
+      .join('&');
+    return {
+      ...params,
+      api_key: apiKey,
+      signature: createHash('sha256').update(signable + apiSecret).digest('hex'),
+    };
+  }
+
   private async upload(buffer: Buffer, extension: MediaExtension, id: string, signal: AbortSignal) {
-    const { cloudName, apiKey, apiSecret } = this.credentials;
+    const { cloudName } = this.credentials;
     const isVideo = extension === 'mp4';
     const kind = isVideo ? 'video' : 'image';
     const params = {
@@ -139,19 +201,8 @@ export class CloudinaryMedia implements CloudMediaStorage {
       timestamp: String(Math.floor(Date.now() / 1000)),
       ...(isVideo ? { transformation: 'c_limit,f_mp4,h_1080,vc_h264,w_1920' } : {}),
     };
-    const signable = Object.entries(params)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, value]) => `${key}=${value}`)
-      .join('&');
     const form = new FormData();
-    for (const [key, value] of Object.entries(params)) form.set(key, value);
-    form.set('api_key', apiKey);
-    form.set(
-      'signature',
-      createHash('sha256')
-        .update(signable + apiSecret)
-        .digest('hex'),
-    );
+    for (const [key, value] of Object.entries(this.signedFields(params))) form.set(key, value);
     form.set(
       'file',
       new Blob([Uint8Array.from(buffer)], {

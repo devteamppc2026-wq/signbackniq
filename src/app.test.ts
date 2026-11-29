@@ -38,6 +38,13 @@ test('the backend serves APIs and media routes, guards admin endpoints, and vali
       headers: { Origin: config.origin },
     });
     assert.equal(upload.status, 401);
+    for (const path of ['video/direct', 'video/direct/complete']) {
+      const direct = await fetch(base + '/api/admin/uploads/' + path, {
+        method: 'POST',
+        headers: { Origin: config.origin },
+      });
+      assert.equal(direct.status, 401, path);
+    }
 
     const badOrigin = await fetch(base + '/api/auth/login', { method: 'POST' });
     assert.equal(badOrigin.status, 403);
@@ -85,6 +92,7 @@ test('editors need the exact news permission and admin-only routes stay restrict
     assert.equal(await call('admin/news/invalid/archive', 'POST'), 403);
     assert.equal(await call('admin/uploads', 'POST'), 400);
     assert.equal(await call('admin/uploads/video', 'POST'), 400);
+    assert.equal(await call('admin/uploads/video/direct', 'POST'), 400);
     for (const path of ['users', 'ticker', 'settings', 'screens', 'video-schedules']) {
       assert.equal(await call('admin/' + path), 403);
     }
@@ -96,6 +104,8 @@ test('editors need the exact news permission and admin-only routes stay restrict
     assert.equal(await call('admin/news/invalid/restore', 'POST'), 400);
     assert.equal(await call('admin/uploads', 'POST'), 403);
     assert.equal(await call('admin/uploads/video', 'POST'), 403);
+    assert.equal(await call('admin/uploads/video/direct', 'POST'), 403);
+    assert.equal(await call('admin/uploads/video/direct/complete', 'POST'), 403);
 
     permissions = [];
     assert.equal(await call('admin/news'), 403);
