@@ -7,7 +7,7 @@ export const auditActions = [
   'news.create', 'news.update', 'news.archive', 'news.restore', 'news.delete',
   'ticker.update', 'settings.update', 'screen.create',
   'schedule.create', 'schedule.update', 'schedule.cancel',
-  'user.create', 'user.permissions',
+  'user.create', 'user.permissions', 'user.password.reset',
 ] as const;
 
 export type AuditAction = (typeof auditActions)[number];

@@ -6,6 +6,8 @@ import type { News, NewsRepository } from './news.repository.js';
 
 const visible =
   "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)";
+// Keep existing panel videos (1) and store true full-screen videos as 2.
+const videoDisplayModes = ['standard', 'panel', 'fullscreen'] as const;
 const newsColumns =
   'id,title,body,source,category,status,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,video_sound_enabled AS videoSoundEnabled,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
 
@@ -26,6 +28,7 @@ export class MysqlNewsRepository implements NewsRepository {
     return rows.map((row) => ({
       ...row,
       videoFullscreen: row.videoFullscreen === 1,
+      videoDisplayMode: videoDisplayModes[row.videoFullscreen] ?? 'standard',
       videoSoundEnabled: row.videoSoundEnabled === 1,
     }));
   }
@@ -43,18 +46,23 @@ export class MysqlNewsRepository implements NewsRepository {
       input.startsAt,
       input.endsAt,
     ];
+    const mode = input.videoDisplayMode ?? (
+      input.videoFullscreen === undefined ? undefined : input.videoFullscreen ? 'panel' : 'standard'
+    );
+    const displayMode = !input.videoUrl || !input.endsAt
+      ? 0
+      : mode === undefined ? null : videoDisplayModes.indexOf(mode);
     if (id === undefined) {
       const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
         'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [...values, input.priority ?? 0, input.videoFullscreen ?? false, input.videoSoundEnabled ?? false],
+        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false],
       );
       return result.insertId;
     }
-    const fullscreen = input.videoUrl && input.endsAt ? input.videoFullscreen ?? null : false;
     const sound = input.videoUrl ? input.videoSoundEnabled ?? null : false;
     const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
       'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled) WHERE id=?',
-      [...values, input.priority ?? null, fullscreen, sound, id],
+      [...values, input.priority ?? null, displayMode, sound, id],
     );
     return result.affectedRows ? id : null;
   }

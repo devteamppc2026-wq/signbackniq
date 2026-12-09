@@ -14,5 +14,7 @@ const permissions = z
 export const seedAdminInput = z.object({ email: accountEmail, password });
 export const createUserInput = seedAdminInput.extend({ permissions });
 export const userPermissionsInput = z.object({ permissions });
+export const userPasswordInput = z.strictObject({ password });
 export type CreateUserInput = z.infer<typeof createUserInput>;
 export type UserPermissionsInput = z.infer<typeof userPermissionsInput>;
+export type UserPasswordInput = z.infer<typeof userPasswordInput>;

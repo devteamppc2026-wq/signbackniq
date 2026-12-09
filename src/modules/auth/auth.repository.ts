@@ -9,7 +9,8 @@ export interface AuthRepository {
     tokenHash: string,
     userId: number,
     csrfHash: string,
+    verifiedPasswordHash: string,
     previousHash?: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   removeSession(tokenHash: string): Promise<void>;
 }

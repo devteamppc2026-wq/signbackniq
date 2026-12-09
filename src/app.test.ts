@@ -112,6 +112,7 @@ test('editors need the exact news permission and admin-only routes stay restrict
       assert.equal(await call('admin/' + path), 403);
     }
     assert.equal(await call('admin/users/1/permissions', 'PUT'), 403);
+    assert.equal(await call('admin/users/1/password', 'PUT'), 403);
 
     permissions = ['news.archive'];
     assert.equal(await call('admin/news', 'POST'), 403);
@@ -262,6 +263,7 @@ test('Firebase Hosting gets isolated cookies, exact-origin CORS and CSRF protect
   repository.createSession = async (hash, _userId, csrfHash) => {
     storedSession = hash;
     storedCsrf = csrfHash;
+    return true;
   };
   repository.session = async (hash) =>
     hash === storedSession && storedCsrf

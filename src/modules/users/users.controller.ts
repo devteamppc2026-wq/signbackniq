@@ -6,8 +6,10 @@ import { TrackAudit } from '../audit/audit.interceptor.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import {
   createUserInput,
+  userPasswordInput,
   userPermissionsInput,
   type CreateUserInput,
+  type UserPasswordInput,
   type UserPermissionsInput,
 } from './users.dto.js';
 import { UsersService } from './users.service.js';
@@ -36,5 +38,15 @@ export class UsersController {
     @Body(new ZodValidationPipe(userPermissionsInput)) input: UserPermissionsInput,
   ) {
     return this.users.setPermissions(id, input);
+  }
+
+  @Put(':id/password')
+  @TrackAudit('user.password.reset')
+  @HttpCode(204)
+  setPassword(
+    @Param('id', new ZodValidationPipe(routeId)) id: number,
+    @Body(new ZodValidationPipe(userPasswordInput)) input: UserPasswordInput,
+  ) {
+    return this.users.setPassword(id, input.password);
   }
 }

@@ -52,6 +52,18 @@ export class MysqlUsersRepository implements UsersRepository {
     });
   }
 
+  async setPassword(id: number, passwordHash: string) {
+    return mysqlTransaction(this.db, async (connection) => {
+      const [result] = await connection.execute<ResultSetHeader>(
+        'UPDATE dashboard_users SET password_hash=? WHERE id=?',
+        [passwordHash, id],
+      );
+      if (!result.affectedRows) return false;
+      await connection.execute('DELETE FROM dashboard_sessions WHERE user_id=?', [id]);
+      return true;
+    });
+  }
+
   async seedAdmin(email: string, hash: string): Promise<'created' | 'exists' | 'editor'> {
     try {
       await this.db.execute(

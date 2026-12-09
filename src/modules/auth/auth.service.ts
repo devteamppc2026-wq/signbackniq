@@ -6,6 +6,7 @@ import type { LoginInput } from './auth.dto.js';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const isToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const invalidLogin = 'البريد الإلكتروني أو كلمة المرور غلط.';
 
 @Injectable()
 export class AuthService {
@@ -17,16 +18,17 @@ export class AuthService {
       password,
       account?.passwordHash || '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYh7gT9ZDRTZcETSTTt2FFEFzOTg8JL6',
     );
-    if (!account || !valid)
-      throw new UnauthorizedException('البريد الإلكتروني أو كلمة المرور غلط.');
+    if (!account || !valid) throw new UnauthorizedException(invalidLogin);
     const session = randomBytes(32).toString('hex');
     const csrf = randomBytes(32).toString('hex');
-    await this.repository.createSession(
+    const created = await this.repository.createSession(
       digest(session),
       account.id,
       digest(csrf),
+      account.passwordHash,
       isToken(previous) ? digest(previous) : undefined,
     );
+    if (!created) throw new UnauthorizedException(invalidLogin);
     return { session, csrf, email, accountId: account.id };
   }
 

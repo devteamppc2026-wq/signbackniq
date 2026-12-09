@@ -15,6 +15,7 @@ export const newsInput = z
     imageUrl: z.string().regex(localPhotoPath).nullable().default(null),
     videoUrl: videoUrl.nullable().default(null),
     videoFullscreen: z.boolean().optional(),
+    videoDisplayMode: z.enum(['standard', 'panel', 'fullscreen']).optional(),
     videoSoundEnabled: z.boolean().optional(),
     slideSeconds: videoSlideSeconds.nullable().default(null),
     priority: z.number().int().min(0).max(999).optional(),
@@ -25,7 +26,7 @@ export const newsInput = z
     path: ['videoUrl'],
     message: 'اختار صورة أو فيديو للخبر.',
   })
-  .refine((row) => !row.videoFullscreen || row.videoUrl !== null, {
+  .refine((row) => !(row.videoDisplayMode ? row.videoDisplayMode !== 'standard' : row.videoFullscreen) || row.videoUrl !== null, {
     path: ['videoFullscreen'],
     message: 'اختار فيديو عشان تعرضه بملء الشاشة.',
   })
@@ -33,7 +34,7 @@ export const newsInput = z
     path: ['videoSoundEnabled'],
     message: 'اختار فيديو عشان تشغّل صوته.',
   })
-  .refine((row) => !row.videoFullscreen || row.endsAt !== null, {
+  .refine((row) => !(row.videoDisplayMode ? row.videoDisplayMode !== 'standard' : row.videoFullscreen) || row.endsAt !== null, {
     path: ['endsAt'],
     message: 'حدد موعد نهاية العرض بملء الشاشة.',
   })

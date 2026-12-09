@@ -35,8 +35,20 @@ export class MysqlAuthRepository implements AuthRepository {
     return { user: toIdentity(row, permissions), csrfHash: row.csrfHash };
   }
 
-  async createSession(tokenHash: string, userId: number, csrfHash: string, previousHash?: string) {
-    await mysqlTransaction(this.db, async (connection) => {
+  async createSession(
+    tokenHash: string,
+    userId: number,
+    csrfHash: string,
+    verifiedPasswordHash: string,
+    previousHash?: string,
+  ) {
+    return mysqlTransaction(this.db, async (connection) => {
+      // A concurrent password reset must invalidate the login, even after bcrypt succeeded.
+      const [[account]] = await connection.execute<(RowDataPacket & { passwordHash: string })[]>(
+        'SELECT password_hash AS passwordHash FROM dashboard_users WHERE id=? FOR UPDATE',
+        [userId],
+      );
+      if (account?.passwordHash !== verifiedPasswordHash) return false;
       if (previousHash)
         await connection.execute('DELETE FROM dashboard_sessions WHERE token_hash=?', [
           previousHash,
@@ -46,6 +58,7 @@ export class MysqlAuthRepository implements AuthRepository {
         'INSERT INTO dashboard_sessions (token_hash,user_id,csrf_hash,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR))',
         [tokenHash, userId, csrfHash],
       );
+      return true;
     });
   }
 

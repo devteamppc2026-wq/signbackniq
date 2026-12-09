@@ -7,7 +7,7 @@ import type { AppConfig } from '../../core/config/app-config.js';
 import { isFirebaseDashboardOrigin, isFirebaseDisplayOrigin } from './frontend-origins.js';
 
 const loginPath = /^\/auth\/login\/?$/i;
-const displayFeedPath = /^\/(?:display|news\/petroleum|prices\/petroleum)\/?$/i;
+const displayFeedPath = /^\/(?:display|news\/petroleum|prices\/petroleum|quran\/playback)\/?$/i;
 
 export function isReadMethod(method: string) {
   return ['GET', 'HEAD', 'OPTIONS'].includes(method);

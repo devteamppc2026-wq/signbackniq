@@ -96,3 +96,12 @@ CREATE TABLE IF NOT EXISTS display_video_schedules (
   CHECK ((target = 'screen' AND screen_id IS NOT NULL) OR (target <> 'screen' AND screen_id IS NULL)),
   INDEX video_window (target, screen_id, cancelled_at, starts_at, ends_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS quran_playback (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  playback_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  reciter VARCHAR(255) NOT NULL,
+  surah VARCHAR(100) NOT NULL,
+  audio_url VARCHAR(1024) NOT NULL,
+  CONSTRAINT single_quran_playback CHECK (id = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
