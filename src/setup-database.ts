@@ -8,6 +8,11 @@ const pool = createMysqlPool(loadConfig().database);
 const lock = 'union-display:schema';
 const additions = [
   {
+    table: 'quran_playback',
+    column: 'playback_controls',
+    sql: 'ALTER TABLE quran_playback ADD COLUMN playback_controls JSON NULL',
+  },
+  {
     table: 'news',
     column: 'video_url',
     sql: 'ALTER TABLE news ADD COLUMN video_url VARCHAR(255) NULL',

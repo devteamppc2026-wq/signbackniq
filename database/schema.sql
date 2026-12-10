@@ -103,5 +103,6 @@ CREATE TABLE IF NOT EXISTS quran_playback (
   reciter VARCHAR(255) NOT NULL,
   surah VARCHAR(100) NOT NULL,
   audio_url VARCHAR(1024) NOT NULL,
+  playback_controls JSON NULL,
   CONSTRAINT single_quran_playback CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
