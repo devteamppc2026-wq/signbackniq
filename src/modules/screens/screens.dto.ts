@@ -3,6 +3,11 @@ import { z } from 'zod';
 export const MAIN_SCREEN = 'main';
 export const publishingScreen = z.enum(['main', 'reception']);
 export type PublishingScreen = z.infer<typeof publishingScreen>;
+export const publishingTarget = z.union([publishingScreen, z.literal('both')]);
+export type PublishingTarget = z.infer<typeof publishingTarget>;
+export function targetScreens(target: PublishingTarget): PublishingScreen[] {
+  return target === 'both' ? ['main', 'reception'] : [target];
+}
 export const screenKey = z
   .string()
   .min(1)
