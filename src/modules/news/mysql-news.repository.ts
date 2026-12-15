@@ -6,6 +6,9 @@ import type { News, NewsRepository } from './news.repository.js';
 
 const visible =
   "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)";
+function screenFilter(screen: string) {
+  return screen === 'main' || screen === 'reception' ? '(screen_key=? OR screen_key IS NULL)' : 'screen_key=?';
+}
 // Keep existing panel videos (1) and store true full-screen videos as 2.
 const videoDisplayModes = ['standard', 'panel', 'fullscreen'] as const;
 const newsColumns =
@@ -20,7 +23,7 @@ export class MysqlNewsRepository implements NewsRepository {
   constructor(private readonly db: Pool) {}
 
   async listNews(at?: Date, screenKey?: string) {
-    const conditions = [at ? visible : '', screenKey ? 'screen_key=?' : ''].filter(Boolean);
+    const conditions = [at ? visible : '', screenKey ? screenFilter(screenKey) : ''].filter(Boolean);
     const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
     const [rows] = await this.db.execute<MysqlRow<NewsRow>[]>(
       `SELECT ${newsColumns} FROM news ${where} ORDER BY carousel_priority DESC,id ASC`,
@@ -56,14 +59,14 @@ export class MysqlNewsRepository implements NewsRepository {
     if (id === undefined) {
       const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
         'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled,screen_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false, input.screenKey ?? 'main'],
+        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false, input.screenKey ?? null],
       );
       return result.insertId;
     }
     const sound = input.videoUrl ? input.videoSoundEnabled ?? null : false;
     const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
-      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled),screen_key=COALESCE(?,screen_key) WHERE id=?',
-      [...values, input.priority ?? null, displayMode, sound, input.screenKey ?? null, id],
+      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled),screen_key=IF(?, ?, screen_key) WHERE id=?',
+      [...values, input.priority ?? null, displayMode, sound, input.screenKey !== undefined, input.screenKey ?? null, id],
     );
     return result.affectedRows ? id : null;
   }
@@ -86,7 +89,7 @@ export class MysqlNewsRepository implements NewsRepository {
     const placeholders = ids.map(() => '?').join(',');
     const state = at ? visible : "status='published' AND archived_at IS NULL";
     const [rows] = await this.db.execute<MysqlRow<{ id: number; title: string }>[]>(
-      `SELECT id,title FROM news WHERE category='union' AND ${state} AND id IN (${placeholders})${screenKey ? ' AND screen_key=?' : ''}`,
+      `SELECT id,title FROM news WHERE category='union' AND ${state} AND id IN (${placeholders})${screenKey ? ' AND ' + screenFilter(screenKey) : ''}`,
       [...(at ? [at, at] : []), ...ids, ...(screenKey ? [screenKey] : [])],
     );
     return new Map(rows.map((row) => [row.id, row.title]));

@@ -9,7 +9,7 @@ const videoSlideSeconds = z.number().int().min(1).max(65_535);
 export const newsInput = z
   .object({
     title,
-    screenKey: publishingScreen.optional(),
+    screenKey: publishingScreen.nullable().optional(),
     body: z.string().trim().max(2000).default(''),
     source: z.string().trim().min(2).max(200).default('النقابة العامة للعاملين بالبترول'),
     category: z.enum(['union', 'national']).default('union'),

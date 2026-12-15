@@ -24,6 +24,10 @@ const clip = {
 test('news can publish immediately or use its own duration and publication window', () => {
   const input = { title: 'خبر النقابة', body: 'وصف الخبر' };
   const defaults = newsInput.parse(input);
+  assert.equal(defaults.screenKey, undefined);
+  assert.equal(newsInput.parse({ ...input, screenKey: null }).screenKey, null);
+  assert.equal(newsInput.parse({ ...input, screenKey: 'reception' }).screenKey, 'reception');
+  assert.equal(newsInput.safeParse({ ...input, screenKey: 'unknown' }).success, false);
   assert.equal(defaults.status, 'published');
   assert.equal(defaults.slideSeconds, null);
   assert.equal(defaults.startsAt, null);

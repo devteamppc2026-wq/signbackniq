@@ -10,7 +10,7 @@ const additions = [
   {
     table: 'news',
     column: 'screen_key',
-    sql: "ALTER TABLE news ADD COLUMN screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'main', ADD CONSTRAINT news_screen_fk FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key)",
+    sql: 'ALTER TABLE news ADD COLUMN screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL, ADD CONSTRAINT news_screen_fk FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key)',
   },
   {
     table: 'quran_playback',
@@ -81,6 +81,17 @@ async function setupDatabase() {
       );
       if (rows.length === 0) await db.query(sql);
     }
+    const [screenColumns] = await db.execute<RowDataPacket[]>(
+      "SELECT IS_NULLABLE AS nullable FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='news' AND column_name='screen_key'",
+    );
+    if (screenColumns[0]?.nullable === 'NO') {
+      await db.query('ALTER TABLE news MODIFY screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL');
+    }
+    // Earlier rows were assigned to Main before the dashboard offered any screen selection.
+    await db.execute(
+      "UPDATE news SET screen_key=NULL, updated_at=CURRENT_TIMESTAMP WHERE screen_key='main' AND UNIX_TIMESTAMP(updated_at) < ?",
+      [Date.parse('2026-12-15T09:03:00Z') / 1000],
+    );
     const [permissionColumns] = await db.execute<RowDataPacket[]>(
       "SELECT COLUMN_TYPE AS columnType FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='dashboard_permissions' AND column_name='permission'",
     );
