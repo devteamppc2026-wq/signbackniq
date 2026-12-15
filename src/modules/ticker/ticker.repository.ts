@@ -4,7 +4,7 @@ export const TICKER_REPOSITORY = Symbol('TickerRepository');
 export type Settings = Required<SettingsInput> & { tickerNewsIds: number[] | null };
 
 export interface TickerRepository {
-  settings(): Promise<Settings>;
-  saveSettings(input: SettingsInput): Promise<void>;
-  saveTicker(input: TickerInput): Promise<void>;
+  settings(screen?: string): Promise<Settings>;
+  saveSettings(input: SettingsInput, screen?: string): Promise<void>;
+  saveTicker(input: TickerInput, screen?: string): Promise<void>;
 }

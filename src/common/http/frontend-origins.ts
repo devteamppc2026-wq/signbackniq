@@ -8,6 +8,15 @@ const firebaseDisplayOrigins = new Set([
   'https://petroleum-union.firebaseapp.com',
 ]);
 
+const firebaseReceptionOrigins = new Set([
+  'https://resiption-screen.web.app',
+  'https://resiption-screen.firebaseapp.com',
+]);
+
+export function isFirebaseReceptionOrigin(origin: string | undefined): origin is string {
+  return origin !== undefined && firebaseReceptionOrigins.has(origin);
+}
+
 export function isFirebaseDashboardOrigin(origin: string | undefined): origin is string {
   return origin !== undefined && firebaseDashboardOrigins.has(origin);
 }

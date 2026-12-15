@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const MAIN_SCREEN = 'main';
+export const publishingScreen = z.enum(['main', 'reception']);
+export type PublishingScreen = z.infer<typeof publishingScreen>;
 export const screenKey = z
   .string()
   .min(1)

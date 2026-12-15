@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Put, Query, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { TrackAudit } from '../audit/audit.interceptor.js';
@@ -8,6 +8,9 @@ import { SessionGuard } from '../auth/session.guard.js';
 import { CairoInformationService } from '../feeds/civic.js';
 import { settingsInput, tickerInput, type SettingsInput, type TickerInput } from './ticker.dto.js';
 import { TickerService } from './ticker.service.js';
+import { publishingScreen, type PublishingScreen } from '../screens/screens.dto.js';
+
+const targetScreen = new ZodValidationPipe(publishingScreen.default('main'));
 
 @Controller('api/admin')
 @UseGuards(SessionGuard)
@@ -19,30 +22,30 @@ export class TickerController {
 
   @Get('settings')
   @UseGuards(AdminGuard)
-  async settings() {
-    return { ...(await this.display.settings()), ...(await this.civic.get()) };
+  async settings(@Query('screen', targetScreen) screen: PublishingScreen) {
+    return { ...(await this.display.settings(screen)), ...(await this.civic.get()) };
   }
 
   @Put('settings')
   @TrackAudit('settings.update')
   @UseGuards(AdminGuard)
   @HttpCode(204)
-  writeSettings(@Body(new ZodValidationPipe(settingsInput)) input: SettingsInput) {
-    return this.display.saveSettings(input);
+  writeSettings(@Body(new ZodValidationPipe(settingsInput)) input: SettingsInput, @Query('screen', targetScreen) screen: PublishingScreen) {
+    return this.display.saveSettings(input, screen);
   }
 
   @Get('ticker/headlines')
   @UseGuards(PermissionsGuard)
   @RequireAnyPermission([TICKER_PERMISSION])
-  headlines() {
-    return this.display.headlines();
+  headlines(@Query('screen', targetScreen) screen: PublishingScreen) {
+    return this.display.headlines(screen);
   }
 
   @Get('ticker')
   @UseGuards(PermissionsGuard)
   @RequireAnyPermission([TICKER_PERMISSION])
-  ticker() {
-    return this.display.ticker();
+  ticker(@Query('screen', targetScreen) screen: PublishingScreen) {
+    return this.display.ticker(screen);
   }
 
   @Put('ticker')
@@ -50,7 +53,7 @@ export class TickerController {
   @UseGuards(PermissionsGuard)
   @RequireAnyPermission([TICKER_PERMISSION])
   @HttpCode(204)
-  writeTicker(@Body(new ZodValidationPipe(tickerInput)) input: TickerInput) {
-    return this.display.saveTicker(input);
+  writeTicker(@Body(new ZodValidationPipe(tickerInput)) input: TickerInput, @Query('screen', targetScreen) screen: PublishingScreen) {
+    return this.display.saveTicker(input, screen);
   }
 }

@@ -10,6 +10,7 @@ import { NEWS_REPOSITORY, type News, type NewsRepository } from './modules/news/
 import { TICKER_REPOSITORY, type TickerRepository } from './modules/ticker/ticker.repository.js';
 import { USERS_REPOSITORY, type UsersRepository } from './modules/users/users.repository.js';
 import { AUDIT_REPOSITORY, type AuditEvent, type AuditRepository } from './modules/audit/audit.repository.js';
+import { QuranPlaybackRepository } from './modules/quran/quran-playback.repository.js';
 
 async function createApplication() {
   const app = await createNestApplication();
@@ -66,6 +67,51 @@ test('the backend serves APIs and media routes, guards admin endpoints, and vali
     const badScreen = await fetch(base + '/api/screens/INVALID/feed');
     assert.equal(badScreen.status, 400);
     assert.equal((await fetch(base + '/uploads/cloud/bad')).status, 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the public Quran feed defaults to Main and reads Reception independently', async () => {
+  const app = await createApplication();
+  const quran = app.get(QuranPlaybackRepository);
+  quran.current = async (screen = 'main') => ({
+    id: screen, reciter: screen, surah: 'الفاتحة', audioUrl: 'https://cdn.mp3quran.net/001.mp3', controls: null,
+  });
+  try {
+    await app.listen(0, '127.0.0.1');
+    const base = (await app.getUrl()) + '/api/quran/playback';
+    const [main, reception, invalid] = await Promise.all([
+      fetch(base), fetch(base + '?screen=reception'), fetch(base + '?screen=unknown'),
+    ]);
+    assert.equal((await main.json()).playback.id, 'main');
+    assert.equal((await reception.json()).playback.id, 'reception');
+    assert.equal(invalid.status, 400);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Reception Firebase origins only get CORS for their display and Quran feeds', async () => {
+  const app = await createApplication();
+  try {
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl();
+    for (const origin of ['https://resiption-screen.web.app', 'https://resiption-screen.firebaseapp.com']) {
+      const preflight = (path: string) => fetch(base + '/api/' + path, {
+        method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+      });
+      for (const path of ['display?screen=reception', 'quran/playback?screen=reception']) {
+        const response = await preflight(path);
+        assert.equal(response.status, 204);
+        assert.equal(response.headers.get('Access-Control-Allow-Origin'), origin);
+        assert.equal(response.headers.get('Access-Control-Allow-Credentials'), null);
+      }
+      for (const path of ['display?screen=main', 'admin/news?screen=reception']) {
+        const response = await preflight(path);
+        assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+      }
+    }
   } finally {
     await app.close();
   }

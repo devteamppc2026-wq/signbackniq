@@ -8,6 +8,11 @@ const pool = createMysqlPool(loadConfig().database);
 const lock = 'union-display:schema';
 const additions = [
   {
+    table: 'news',
+    column: 'screen_key',
+    sql: "ALTER TABLE news ADD COLUMN screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'main', ADD CONSTRAINT news_screen_fk FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key)",
+  },
+  {
     table: 'quran_playback',
     column: 'playback_controls',
     sql: 'ALTER TABLE quran_playback ADD COLUMN playback_controls JSON NULL',

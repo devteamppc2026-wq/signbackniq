@@ -36,6 +36,8 @@ npm start
 
 ## النشر على Vercel
 
+قبل نشر إصدار استهداف الشاشات، شغّل `npm run db:setup` على قاعدة البيانات المقصودة. الإعداد بيسجل شاشة الاستقبال، ويضيف وجهة للأخبار الحالية بقيمة `main`، ويجهّز إعدادات الشريط والتلاوة لكل شاشة. الشاشتان تستخدمان `/api/display?screen=main` و`/api/display?screen=reception`، ونفس قيمة `screen` على `/api/quran/playback`. الطلبات القديمة من غير `screen` تفضل على الشاشة الرئيسية.
+
 استورد مستودع `devteamppc2026-wq/signbackniq` من صفحة New Project. `vercel.json` بيبني TypeScript ويشغّل واجهة NestJS من Node.js Function واحدة. ضيف القيم التالية في Environment Variables لبيئة Production.
 
 | المتغيرات | القيمة |

@@ -47,6 +47,12 @@ CREATE TABLE IF NOT EXISTS audit_events (
   occurred_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   INDEX audit_action_id (action, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS display_screens (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO display_screens (screen_key, name) VALUES ('main', 'الشاشة الرئيسية');
 CREATE TABLE IF NOT EXISTS news (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   title VARCHAR(180) NOT NULL,
@@ -65,6 +71,8 @@ CREATE TABLE IF NOT EXISTS news (
   status ENUM('draft','published') NOT NULL DEFAULT 'published',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'main',
+  CONSTRAINT news_screen_fk FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key),
   INDEX news_display (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS display_settings (
@@ -76,12 +84,6 @@ CREATE TABLE IF NOT EXISTS display_settings (
   CONSTRAINT slide_duration CHECK (slide_seconds BETWEEN 5 AND 120)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT IGNORE INTO display_settings (id,ticker,slide_seconds) VALUES (1,'مرحباً بكم في النقابة العامة للعاملين بالبترول • معاً لخدمة العاملين بقطاع البترول',5);
-CREATE TABLE IF NOT EXISTS display_screens (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
-  name VARCHAR(100) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT IGNORE INTO display_screens (screen_key, name) VALUES ('main', 'الشاشة الرئيسية');
 CREATE TABLE IF NOT EXISTS display_video_schedules (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   title VARCHAR(180) NOT NULL,
@@ -106,3 +108,27 @@ CREATE TABLE IF NOT EXISTS quran_playback (
   playback_controls JSON NULL,
   CONSTRAINT single_quran_playback CHECK (id = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO display_screens (screen_key,name) VALUES ('reception','شاشة الاستقبال');
+
+CREATE TABLE IF NOT EXISTS screen_quran_playback (
+  screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  playback_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  reciter VARCHAR(255) NOT NULL,
+  surah VARCHAR(100) NOT NULL,
+  audio_url VARCHAR(1024) NOT NULL,
+  playback_controls JSON NULL,
+  FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS screen_display_settings (
+  screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  ticker VARCHAR(1500) NOT NULL,
+  slide_seconds SMALLINT UNSIGNED NOT NULL DEFAULT 5,
+  ticker_news_ids JSON NULL,
+  FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key),
+  CHECK (slide_seconds BETWEEN 5 AND 120)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO screen_display_settings (screen_key,ticker,slide_seconds)
+SELECT 'reception','',slide_seconds FROM display_settings WHERE id=1;

@@ -11,38 +11,40 @@ export class TickerService {
     private readonly news: NewsService,
   ) {}
 
-  async settings() {
-    const { ticker, slideSeconds } = await this.repository.settings();
+  async settings(screen = MAIN_SCREEN) {
+    const { ticker, slideSeconds } = await this.repository.settings(screen);
     return { ticker, slideSeconds };
   }
 
-  saveSettings(input: SettingsInput) {
-    return this.repository.saveSettings(input);
+  saveSettings(input: SettingsInput, screen = MAIN_SCREEN) {
+    return this.repository.saveSettings(input, screen);
   }
 
-  async headlines() {
-    return (await this.news.list())
+  async headlines(screen = MAIN_SCREEN) {
+    return (await this.news.list(undefined, screen))
       .filter((item) => item.category === 'union' && item.status === 'published' && !item.archivedAt)
       .map(({ id, title, startsAt, endsAt }) => ({ id, title, startsAt, endsAt }));
   }
 
-  async ticker() {
-    const { ticker, tickerNewsIds } = await this.repository.settings();
+  async ticker(screen = MAIN_SCREEN) {
+    const { ticker, tickerNewsIds } = await this.repository.settings(screen);
     return { text: ticker, newsIds: tickerNewsIds };
   }
 
-  async saveTicker(input: TickerInput) {
-    if (input.newsIds && (await this.news.headlines(input.newsIds)).size !== input.newsIds.length) {
+  async saveTicker(input: TickerInput, screen = MAIN_SCREEN) {
+    if (input.newsIds && (await this.news.headlines(input.newsIds, undefined, screen)).size !== input.newsIds.length) {
       throw new BadRequestException('اختار أخبار منشورة من قسم النقابة.');
     }
-    await this.repository.saveTicker(input);
+    await this.repository.saveTicker(input, screen);
   }
 
   async forScreen(key: string, at: Date) {
-    const { ticker, slideSeconds, tickerNewsIds } = await this.repository.settings();
-    if (key !== MAIN_SCREEN) return { ticker: '', slideSeconds };
+    if (key !== MAIN_SCREEN && key !== 'reception') {
+      return { ticker: '', slideSeconds: (await this.repository.settings()).slideSeconds };
+    }
+    const { ticker, slideSeconds, tickerNewsIds } = await this.repository.settings(key);
     if (!tickerNewsIds?.length) return { ticker, slideSeconds };
-    const headlines = await this.news.headlines(tickerNewsIds, at);
+    const headlines = await this.news.headlines(tickerNewsIds, at, key);
     const selected = tickerNewsIds
       .map((id) => headlines.get(id))
       .filter(Boolean)

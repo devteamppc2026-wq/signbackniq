@@ -4,10 +4,11 @@ import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import type { AppConfig } from '../../core/config/app-config.js';
-import { isFirebaseDashboardOrigin, isFirebaseDisplayOrigin } from './frontend-origins.js';
+import { isFirebaseDashboardOrigin, isFirebaseDisplayOrigin, isFirebaseReceptionOrigin } from './frontend-origins.js';
 
 const loginPath = /^\/auth\/login\/?$/i;
 const displayFeedPath = /^\/(?:display|news\/petroleum|prices\/petroleum|quran\/playback)\/?$/i;
+const receptionFeedPath = /^\/(?:display|quran\/playback)\/?$/i;
 
 export function isReadMethod(method: string) {
   return ['GET', 'HEAD', 'OPTIONS'].includes(method);
@@ -42,7 +43,9 @@ export function configureRequestPolicy(app: NestExpressApplication, config: AppC
     const display = isFirebaseDisplayOrigin(origin);
     const displayLogin = display && method === 'POST' && loginPath.test(request.path);
     const displayRead = display && (method === 'GET' || method === 'HEAD') && displayFeedPath.test(request.path);
-    if (origin && (dashboard || displayLogin || displayRead)) {
+    const receptionRead = isFirebaseReceptionOrigin(origin) && (method === 'GET' || method === 'HEAD') &&
+      receptionFeedPath.test(request.path) && request.query.screen === 'reception';
+    if (origin && (dashboard || displayLogin || displayRead || receptionRead)) {
       response.setHeader('Access-Control-Allow-Origin', origin);
       if (dashboard || displayLogin) response.setHeader('Access-Control-Allow-Credentials', 'true');
       if (dashboard) response.setHeader('Access-Control-Expose-Headers', 'X-CSRF-Token');

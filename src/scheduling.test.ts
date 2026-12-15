@@ -96,13 +96,17 @@ test('video can wait for a screen, target all screens or require a specific scre
 
 test('display evaluates stories, ticker and the screen video at the same instant', async () => {
   let selectedScreen = 0;
+  const requestedNewsScreens: string[] = [];
   const news = new NewsService({
-    listNews: async (at: Date) => {
+    listNews: async (at: Date, screen: string) => {
       assert.equal(at, now);
+      requestedNewsScreens.push(screen);
       return [];
     },
-    headlines: async (_ids: number[], at: Date) => {
+    headlines: async (_ids: number[], at: Date, screen: string) => {
       assert.equal(at, now);
+      if (screen === 'reception') return new Map([[2, 'خبر الاستقبال']]);
+      assert.equal(screen, 'main');
       return new Map([
         [3, 'الثالث'],
         [5, 'الخامس'],
@@ -115,9 +119,9 @@ test('display evaluates stories, ticker and the screen video at the same instant
   } as ScreensRepository);
   const ticker = new TickerService(
     {
-      settings: async () => ({
+      settings: async (screen: string) => ({
         ticker: 'النص الاحتياطي',
-        slideSeconds: 12,
+        slideSeconds: screen === 'reception' ? 18 : 12,
         tickerNewsIds: [5, 2, 3],
       }),
     } as TickerRepository,
@@ -133,6 +137,9 @@ test('display evaluates stories, ticker and the screen video at the same instant
   const service = new DisplayService(news, screens, ticker, videos);
   assert.equal((await service.feed('main', now)).settings.ticker, 'الخامس • الثالث');
   assert.equal(selectedScreen, 1);
+  assert.deepEqual((await service.feed('reception', now)).settings, { ticker: 'خبر الاستقبال', slideSeconds: 18 });
+  assert.equal(selectedScreen, 2);
   assert.equal((await service.feed('hall', now)).settings.ticker, '');
   assert.equal(selectedScreen, 2);
+  assert.deepEqual(requestedNewsScreens, ['main', 'reception', 'hall']);
 });

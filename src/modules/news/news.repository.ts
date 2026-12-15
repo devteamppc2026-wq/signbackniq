@@ -9,9 +9,9 @@ export type News = NewsInput & {
 };
 
 export interface NewsRepository {
-  listNews(at?: Date): Promise<News[]>;
+  listNews(at?: Date, screenKey?: string): Promise<News[]>;
   saveNews(input: NewsInput, id?: number): Promise<number | null>;
   archiveNews(id: number, archivedAt: Date | null): Promise<boolean>;
   removeNews(id: number): Promise<boolean>;
-  headlines(ids: number[], at?: Date): Promise<Map<number, string>>;
+  headlines(ids: number[], at?: Date, screenKey?: string): Promise<Map<number, string>>;
 }

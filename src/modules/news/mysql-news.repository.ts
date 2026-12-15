@@ -9,7 +9,7 @@ const visible =
 // Keep existing panel videos (1) and store true full-screen videos as 2.
 const videoDisplayModes = ['standard', 'panel', 'fullscreen'] as const;
 const newsColumns =
-  'id,title,body,source,category,status,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,video_sound_enabled AS videoSoundEnabled,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
+  'id,title,body,source,category,status,screen_key AS screenKey,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,video_sound_enabled AS videoSoundEnabled,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
 
 type NewsRow = Omit<News, 'videoFullscreen' | 'videoSoundEnabled'> & {
   videoFullscreen: number;
@@ -19,11 +19,12 @@ type NewsRow = Omit<News, 'videoFullscreen' | 'videoSoundEnabled'> & {
 export class MysqlNewsRepository implements NewsRepository {
   constructor(private readonly db: Pool) {}
 
-  async listNews(at?: Date) {
-    const where = at ? 'WHERE ' + visible : '';
+  async listNews(at?: Date, screenKey?: string) {
+    const conditions = [at ? visible : '', screenKey ? 'screen_key=?' : ''].filter(Boolean);
+    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
     const [rows] = await this.db.execute<MysqlRow<NewsRow>[]>(
       `SELECT ${newsColumns} FROM news ${where} ORDER BY carousel_priority DESC,id ASC`,
-      at ? [at, at] : [],
+      [...(at ? [at, at] : []), ...(screenKey ? [screenKey] : [])],
     );
     return rows.map((row) => ({
       ...row,
@@ -54,15 +55,15 @@ export class MysqlNewsRepository implements NewsRepository {
       : mode === undefined ? null : videoDisplayModes.indexOf(mode);
     if (id === undefined) {
       const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
-        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false],
+        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled,screen_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false, input.screenKey ?? 'main'],
       );
       return result.insertId;
     }
     const sound = input.videoUrl ? input.videoSoundEnabled ?? null : false;
     const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
-      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled) WHERE id=?',
-      [...values, input.priority ?? null, displayMode, sound, id],
+      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled),screen_key=COALESCE(?,screen_key) WHERE id=?',
+      [...values, input.priority ?? null, displayMode, sound, input.screenKey ?? null, id],
     );
     return result.affectedRows ? id : null;
   }
@@ -80,13 +81,13 @@ export class MysqlNewsRepository implements NewsRepository {
     return result.affectedRows > 0;
   }
 
-  async headlines(ids: number[], at?: Date) {
+  async headlines(ids: number[], at?: Date, screenKey?: string) {
     if (!ids.length) return new Map<number, string>();
     const placeholders = ids.map(() => '?').join(',');
     const state = at ? visible : "status='published' AND archived_at IS NULL";
     const [rows] = await this.db.execute<MysqlRow<{ id: number; title: string }>[]>(
-      `SELECT id,title FROM news WHERE category='union' AND ${state} AND id IN (${placeholders})`,
-      at ? [at, at, ...ids] : ids,
+      `SELECT id,title FROM news WHERE category='union' AND ${state} AND id IN (${placeholders})${screenKey ? ' AND screen_key=?' : ''}`,
+      [...(at ? [at, at] : []), ...ids, ...(screenKey ? [screenKey] : [])],
     );
     return new Map(rows.map((row) => [row.id, row.title]));
   }

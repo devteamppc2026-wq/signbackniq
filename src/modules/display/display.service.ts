@@ -16,7 +16,7 @@ export class DisplayService {
   async feed(key: string, at = new Date()) {
     const screen = await this.screens.get(key);
     const [news, activeVideo, settings] = await Promise.all([
-      this.news.list(at),
+      this.news.list(at, screen.key),
       this.videos.active(screen.id, at),
       this.ticker.forScreen(screen.key, at),
     ]);

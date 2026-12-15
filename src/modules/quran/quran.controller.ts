@@ -6,6 +6,7 @@ import { PermissionsGuard, RequireAnyPermission } from '../auth/permissions.guar
 import { SessionGuard } from '../auth/session.guard.js';
 import { QuranCatalog } from './quran-catalog.service.js';
 import { QuranPlaybackRepository } from './quran-playback.repository.js';
+import { publishingScreen, type PublishingScreen } from '../screens/screens.dto.js';
 
 const selection = z.object({
   reciterId: z.number().int().positive(),
@@ -17,6 +18,7 @@ const controls = z.object({
   repeat: z.boolean(),
 }).strict();
 const start = selection.extend({ controls: controls.optional() });
+const targetScreen = new ZodValidationPipe(publishingScreen.default('main'));
 
 function playbackControls(input: z.infer<typeof controls> = { positionSeconds: 0, repeat: false }) {
   return { ...input, revision: randomUUID(), startedAt: Date.now() };
@@ -43,10 +45,10 @@ export class QuranAdminController {
   }
 
   @Put('playback')
-  async play(@Body(new ZodValidationPipe(start)) input: z.infer<typeof start>) {
+  async play(@Body(new ZodValidationPipe(start)) input: z.infer<typeof start>, @Query('screen', targetScreen) screen: PublishingScreen) {
     const audio = await this.catalog.resolve(input.reciterId, input.editionId, input.surahId);
     const playback = { id: randomUUID(), ...audio, controls: playbackControls(input.controls) };
-    await this.playback.save(playback);
+    await this.playback.save(playback, screen);
     return playback;
   }
 
@@ -54,9 +56,10 @@ export class QuranAdminController {
   async control(
     @Param('id', new ZodValidationPipe(z.uuid())) id: string,
     @Body(new ZodValidationPipe(controls)) input: z.infer<typeof controls>,
+    @Query('screen', targetScreen) screen: PublishingScreen,
   ) {
     const updated = playbackControls(input);
-    if (!await this.playback.control(id, updated)) {
+    if (!await this.playback.control(id, updated, screen)) {
       throw new ConflictException('التلاوة اتغيّرت. حدّث المشغّل وحاول تاني.');
     }
     return updated;
@@ -64,8 +67,8 @@ export class QuranAdminController {
 
   @Delete('playback/:id')
   @HttpCode(204)
-  stop(@Param('id', new ZodValidationPipe(z.uuid())) id: string) {
-    return this.playback.stop(id);
+  stop(@Param('id', new ZodValidationPipe(z.uuid())) id: string, @Query('screen', targetScreen) screen: PublishingScreen) {
+    return this.playback.stop(id, screen);
   }
 }
 
@@ -74,7 +77,7 @@ export class QuranDisplayController {
   constructor(private readonly playback: QuranPlaybackRepository) {}
 
   @Get('playback')
-  async current() {
-    return { playback: await this.playback.current() };
+  async current(@Query('screen', targetScreen) screen: PublishingScreen) {
+    return { screen, playback: await this.playback.current(screen) };
   }
 }

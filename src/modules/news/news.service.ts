@@ -6,12 +6,12 @@ import { NEWS_REPOSITORY, type NewsRepository } from './news.repository.js';
 export class NewsService {
   constructor(@Inject(NEWS_REPOSITORY) private readonly repository: NewsRepository) {}
 
-  list(at?: Date) {
-    return this.repository.listNews(at);
+  list(at?: Date, screenKey?: string) {
+    return this.repository.listNews(at, screenKey);
   }
 
-  headlines(ids: number[], at?: Date) {
-    return this.repository.headlines(ids, at);
+  headlines(ids: number[], at?: Date, screenKey?: string) {
+    return this.repository.headlines(ids, at, screenKey);
   }
 
   async save(input: NewsInput, id?: number) {

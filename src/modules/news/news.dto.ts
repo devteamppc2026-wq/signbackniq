@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dateTime, slideSeconds, title, videoUrl } from '../../common/input-fields.js';
 import { localPhotoPath } from '../../common/media-path.js';
+import { publishingScreen } from '../screens/screens.dto.js';
 
 // The news table stores whole seconds in a SMALLINT UNSIGNED column.
 const videoSlideSeconds = z.number().int().min(1).max(65_535);
@@ -8,6 +9,7 @@ const videoSlideSeconds = z.number().int().min(1).max(65_535);
 export const newsInput = z
   .object({
     title,
+    screenKey: publishingScreen.optional(),
     body: z.string().trim().max(2000).default(''),
     source: z.string().trim().min(2).max(200).default('النقابة العامة للعاملين بالبترول'),
     category: z.enum(['union', 'national']).default('union'),
