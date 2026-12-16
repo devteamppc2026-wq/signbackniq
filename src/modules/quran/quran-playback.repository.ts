@@ -23,6 +23,10 @@ export interface QuranControls {
   positionSeconds: number;
   repeat: boolean;
   startedAt: number;
+  playlist?: {
+    tracks: Pick<QuranPlayback, 'reciter' | 'surah' | 'audioUrl'>[];
+    autoplay: boolean;
+  };
 }
 
 @Injectable()

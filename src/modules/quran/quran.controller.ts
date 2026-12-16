@@ -45,6 +45,24 @@ export class QuranAdminController {
     return this.catalog.resolve(input.reciterId, input.editionId, input.surahId);
   }
 
+  @Put('playlist')
+  async playPlaylist(
+    @Body(new ZodValidationPipe(z.object({ tracks: z.array(selection).min(1).max(114), autoplay: z.boolean() }).strict()))
+    input: { tracks: z.infer<typeof selection>[]; autoplay: boolean },
+    @Query('screen', adminTarget) screen: PublishingTarget,
+  ) {
+    const tracks = await Promise.all(input.tracks.map(track =>
+      this.catalog.resolve(track.reciterId, track.editionId, track.surahId),
+    ));
+    const [first] = tracks;
+    const playback = {
+      id: randomUUID(), ...first!,
+      controls: { ...playbackControls(), playlist: { tracks, autoplay: input.autoplay } },
+    };
+    await this.playback.save(playback, screen);
+    return playback;
+  }
+
   @Put('playback')
   async play(@Body(new ZodValidationPipe(start)) input: z.infer<typeof start>, @Query('screen', adminTarget) screen: PublishingTarget) {
     const audio = await this.catalog.resolve(input.reciterId, input.editionId, input.surahId);
