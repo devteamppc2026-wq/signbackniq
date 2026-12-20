@@ -13,6 +13,15 @@ const firebaseReceptionOrigins = new Set([
   'https://resiption-screen.firebaseapp.com',
 ]);
 
+const portalOrigins = new Set([
+  'https://petroleumunion-77237.web.app',
+  'https://petroleumunion-77237.firebaseapp.com',
+]);
+
+export function isPortalOrigin(origin: string | undefined, production: boolean): origin is string {
+  return origin !== undefined && (portalOrigins.has(origin) || (!production && origin === 'http://127.0.0.1:4193'));
+}
+
 export function isFirebaseReceptionOrigin(origin: string | undefined): origin is string {
   return origin !== undefined && firebaseReceptionOrigins.has(origin);
 }

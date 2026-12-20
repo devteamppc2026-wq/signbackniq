@@ -18,6 +18,16 @@ import { TrackAudit } from '../audit/audit.interceptor.js';
 import { createNewsInput, newsInput, type NewsInput } from './news.dto.js';
 import { NewsService } from './news.service.js';
 
+@Controller('api/public/news')
+export class PublicNewsController {
+  constructor(private readonly news: NewsService) {}
+
+  @Get()
+  list() {
+    return this.news.listWebsiteNews();
+  }
+}
+
 @Controller('api/admin/news')
 @UseGuards(SessionGuard, PermissionsGuard)
 export class NewsController {

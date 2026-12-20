@@ -2,17 +2,18 @@ import { mysqlExecutor } from '../../core/database/mysql-transaction.js';
 import type { Pool, ResultSetHeader } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
 import type { NewsInput } from './news.dto.js';
-import type { News, NewsRepository } from './news.repository.js';
+import type { News, NewsRepository, WebsiteNews } from './news.repository.js';
 
 const visible =
   "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)";
 function screenFilter(screen: string) {
-  return screen === 'main' || screen === 'reception' ? '(screen_key=? OR screen_key IS NULL)' : 'screen_key=?';
+  const assignment = screen === 'main' || screen === 'reception' ? '(screen_key=? OR screen_key IS NULL)' : 'screen_key=?';
+  return "destination IN ('screens','both') AND " + assignment;
 }
 // Keep existing panel videos (1) and store true full-screen videos as 2.
 const videoDisplayModes = ['standard', 'panel', 'fullscreen'] as const;
 const newsColumns =
-  'id,title,body,source,category,status,screen_key AS screenKey,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,video_sound_enabled AS videoSoundEnabled,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
+  'id,title,body,source,category,status,destination,screen_key AS screenKey,image_url AS imageUrl,video_url AS videoUrl,video_fullscreen AS videoFullscreen,video_sound_enabled AS videoSoundEnabled,slide_seconds AS slideSeconds,carousel_priority AS priority,starts_at AS startsAt,ends_at AS endsAt,created_at AS publishedAt,archived_at AS archivedAt';
 
 type NewsRow = Omit<News, 'videoFullscreen' | 'videoSoundEnabled'> & {
   videoFullscreen: number;
@@ -37,6 +38,15 @@ export class MysqlNewsRepository implements NewsRepository {
     }));
   }
 
+  async listWebsiteNews(at: Date) {
+    const [rows] = await this.db.execute<MysqlRow<WebsiteNews>[]>(
+      `SELECT id,title,body,source,image_url AS imageUrl,video_url AS videoUrl,created_at AS publishedAt
+       FROM news WHERE destination IN ('website','both') AND ${visible} ORDER BY created_at DESC,id DESC LIMIT 100`,
+      [at, at],
+    );
+    return rows;
+  }
+
   async saveNews(input: NewsInput, id?: number) {
     const values = [
       input.title,
@@ -58,15 +68,15 @@ export class MysqlNewsRepository implements NewsRepository {
       : mode === undefined ? null : videoDisplayModes.indexOf(mode);
     if (id === undefined) {
       const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
-        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled,screen_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false, input.screenKey ?? null],
+        'INSERT INTO news (title,body,source,category,status,image_url,video_url,slide_seconds,starts_at,ends_at,carousel_priority,video_fullscreen,video_sound_enabled,screen_key,destination) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [...values, input.priority ?? 0, displayMode ?? 0, input.videoSoundEnabled ?? false, input.screenKey ?? null, input.destination ?? 'screens'],
       );
       return result.insertId;
     }
     const sound = input.videoUrl ? input.videoSoundEnabled ?? null : false;
     const [result] = await mysqlExecutor(this.db).execute<ResultSetHeader>(
-      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled),screen_key=IF(?, ?, screen_key) WHERE id=?',
-      [...values, input.priority ?? null, displayMode, sound, input.screenKey !== undefined, input.screenKey ?? null, id],
+      'UPDATE news SET title=?,body=?,source=?,category=?,status=?,image_url=?,video_url=?,slide_seconds=?,starts_at=?,ends_at=?,carousel_priority=COALESCE(?,carousel_priority),video_fullscreen=COALESCE(?,video_fullscreen),video_sound_enabled=COALESCE(?,video_sound_enabled),screen_key=IF(?, ?, screen_key),destination=COALESCE(?,destination) WHERE id=?',
+      [...values, input.priority ?? null, displayMode, sound, input.screenKey !== undefined, input.screenKey ?? null, input.destination ?? null, id],
     );
     return result.affectedRows ? id : null;
   }

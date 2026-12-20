@@ -8,8 +8,11 @@ export type News = NewsInput & {
   archivedAt: Date | null;
 };
 
+export type WebsiteNews = Pick<News, 'id' | 'title' | 'body' | 'source' | 'imageUrl' | 'videoUrl' | 'publishedAt'>;
+
 export interface NewsRepository {
   listNews(at?: Date, screenKey?: string): Promise<News[]>;
+  listWebsiteNews(at: Date): Promise<WebsiteNews[]>;
   saveNews(input: NewsInput, id?: number): Promise<number | null>;
   archiveNews(id: number, archivedAt: Date | null): Promise<boolean>;
   removeNews(id: number): Promise<boolean>;

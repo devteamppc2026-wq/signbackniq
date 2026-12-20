@@ -404,3 +404,32 @@ test('the Firebase display can read published feeds and sign in without admin AP
     await app.close();
   }
 });
+
+test('the portal can read the public news feed without admin credentials', async () => {
+  const app = await createApplication();
+  const news = app.get<NewsRepository>(NEWS_REPOSITORY);
+  const publishedAt = new Date('2026-12-01T10:00:00Z');
+  const story = {
+    id: 42, title: 'A public update', body: 'Details', source: 'Union', imageUrl: null, videoUrl: null, publishedAt,
+  };
+  news.listWebsiteNews = async (at) => {
+    assert.ok(at instanceof Date);
+    return [story];
+  };
+  try {
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl();
+    const origin = 'https://petroleumunion-77237.web.app';
+    const response = await fetch(base + '/api/public/news', { headers: { Origin: origin } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    assert.equal(response.headers.get('access-control-allow-credentials'), null);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), [{ ...story, publishedAt: publishedAt.toISOString() }]);
+    const admin = await fetch(base + '/api/admin/news', { headers: { Origin: origin } });
+    assert.equal(admin.status, 401);
+    assert.equal(admin.headers.get('access-control-allow-origin'), null);
+  } finally {
+    await app.close();
+  }
+});

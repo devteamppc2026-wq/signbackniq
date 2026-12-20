@@ -6,7 +6,13 @@ import { PERMISSIONS } from './modules/auth/identity.js';
 const pool = createMysqlPool(loadConfig().database);
 
 const lock = 'union-display:schema';
+const newsDestinationOnly = process.argv.includes('--news-destination-only');
 const additions = [
+  {
+    table: 'news',
+    column: 'destination',
+    sql: "ALTER TABLE news ADD COLUMN destination ENUM('screens','website','both') NOT NULL DEFAULT 'screens'",
+  },
   {
     table: 'news',
     column: 'screen_key',
@@ -70,17 +76,22 @@ async function setupDatabase() {
     locked = result[0]?.acquired === 1;
     if (!locked) throw new Error('Could not acquire schema lock');
 
-    const schema = await readFile(new URL('../database/schema.sql', import.meta.url), 'utf8');
-    for (const statement of schema.split(/;\s*(?:\r?\n|$)/)) {
-      if (statement.trim()) await db.query(statement);
+    if (!newsDestinationOnly) {
+      const schema = await readFile(new URL('../database/schema.sql', import.meta.url), 'utf8');
+      for (const statement of schema.split(/;\s*(?:\r?\n|$)/)) {
+        if (statement.trim()) await db.query(statement);
+      }
     }
-    for (const { table, column, sql } of additions) {
+    const columns = newsDestinationOnly ? additions.filter(({ column }) => column === 'destination') : additions;
+    for (const { table, column, sql } of columns) {
       const [rows] = await db.execute<RowDataPacket[]>(
         'SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=?',
         [table, column],
       );
       if (rows.length === 0) await db.query(sql);
     }
+    if (newsDestinationOnly) return;
+
     const [screenColumns] = await db.execute<RowDataPacket[]>(
       "SELECT IS_NULLABLE AS nullable FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='news' AND column_name='screen_key'",
     );
@@ -119,7 +130,7 @@ async function setupDatabase() {
 
 try {
   await setupDatabase();
-  console.log('Union display database schema is ready.');
+  console.log(newsDestinationOnly ? 'News destination column is ready.' : 'Union display database schema is ready.');
 } catch (error) {
   const code = (error as NodeJS.ErrnoException).code;
   console.error(

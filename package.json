@@ -11,6 +11,7 @@
     "vercel-build": "npm run build",
     "start": "node dist/main.js",
     "test": "npm run build && node --test dist/*.test.js",
+    "db:migrate:news-destination": "npm run build && node dist/setup-database.js --news-destination-only",
     "db:setup": "npm run build && node dist/setup-database.js",
     "seed:admin": "npm run build && node dist/seed-admin.js",
     "admin:create": "npm run seed:admin"

@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS news (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   screen_key VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+  destination ENUM('screens','website','both') NOT NULL DEFAULT 'screens',
   CONSTRAINT news_screen_fk FOREIGN KEY (screen_key) REFERENCES display_screens(screen_key),
   INDEX news_display (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -10,6 +10,10 @@ export class NewsService {
     return this.repository.listNews(at, screenKey);
   }
 
+  listWebsiteNews() {
+    return this.repository.listWebsiteNews(new Date());
+  }
+
   headlines(ids: number[], at?: Date, screenKey?: string) {
     return this.repository.headlines(ids, at, screenKey);
   }
