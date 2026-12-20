@@ -4,8 +4,8 @@ import type { MysqlRow } from '../../core/database/mysql.js';
 import type { NewsInput } from './news.dto.js';
 import type { News, NewsRepository, WebsiteNews } from './news.repository.js';
 
-const visible =
-  "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?) AND (ends_at IS NULL OR ends_at>?)";
+const published = "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?)";
+const visible = `${published} AND (ends_at IS NULL OR ends_at>?)`;
 function screenFilter(screen: string) {
   const assignment = screen === 'main' || screen === 'reception' ? '(screen_key=? OR screen_key IS NULL)' : 'screen_key=?';
   return "destination IN ('screens','both') AND " + assignment;
@@ -41,8 +41,8 @@ export class MysqlNewsRepository implements NewsRepository {
   async listWebsiteNews(at: Date) {
     const [rows] = await this.db.execute<MysqlRow<WebsiteNews>[]>(
       `SELECT id,title,body,source,image_url AS imageUrl,video_url AS videoUrl,created_at AS publishedAt
-       FROM news WHERE destination IN ('website','both') AND ${visible} ORDER BY created_at DESC,id DESC LIMIT 100`,
-      [at, at],
+       FROM news WHERE destination IN ('website','both') AND ${published} ORDER BY created_at DESC,id DESC LIMIT 100`,
+      [at],
     );
     return rows;
   }
