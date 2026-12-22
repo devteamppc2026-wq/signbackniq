@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ZodValidationPipe } from '../../common/http/zod-validation.pipe.js';
 import { AdminGuard } from '../auth/admin.guard.js';
 import { TrackAudit } from '../audit/audit.interceptor.js';
@@ -6,7 +6,7 @@ import { TICKER_PERMISSION } from '../auth/identity.js';
 import { PermissionsGuard, RequireAnyPermission } from '../auth/permissions.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import { CairoInformationService } from '../feeds/civic.js';
-import { settingsInput, tickerInput, type SettingsInput, type TickerInput } from './ticker.dto.js';
+import { settingsInput, tickerCustomInput, tickerHeadlinesInput, tickerInput, type SettingsInput, type TickerCustomInput, type TickerHeadlinesInput, type TickerInput } from './ticker.dto.js';
 import { TickerService } from './ticker.service.js';
 import { publishingScreen, publishingTarget, targetScreens, type PublishingScreen, type PublishingTarget } from '../screens/screens.dto.js';
 
@@ -56,5 +56,23 @@ export class TickerController {
   @HttpCode(204)
   async writeTicker(@Body(new ZodValidationPipe(tickerInput)) input: TickerInput, @Query('screen', writeTarget) target: PublishingTarget) {
     await this.display.saveTicker(input, target);
+  }
+
+  @Post('ticker/custom')
+  @TrackAudit('ticker.update')
+  @UseGuards(PermissionsGuard)
+  @RequireAnyPermission([TICKER_PERMISSION])
+  @HttpCode(204)
+  async addCustom(@Body(new ZodValidationPipe(tickerCustomInput)) input: TickerCustomInput, @Query('screen', writeTarget) target: PublishingTarget) {
+    await this.display.addCustom(input, target);
+  }
+
+  @Post('ticker/headlines')
+  @TrackAudit('ticker.update')
+  @UseGuards(PermissionsGuard)
+  @RequireAnyPermission([TICKER_PERMISSION])
+  @HttpCode(204)
+  async updateHeadlines(@Body(new ZodValidationPipe(tickerHeadlinesInput)) input: TickerHeadlinesInput, @Query('screen', writeTarget) target: PublishingTarget) {
+    await this.display.updateHeadlines(input, target);
   }
 }

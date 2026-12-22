@@ -226,17 +226,17 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
   const original = { ticker: 'Original text', slideSeconds: 5, tickerNewsIds: null };
   const settings = new Map<string, Awaited<ReturnType<TickerRepository['settings']>>>();
   ticker.settings = async (screen = 'main') => settings.get(screen) ?? original;
-  ticker.saveTicker = async ({ text, newsIds, showNow }, screen = 'main') => {
-    settings.set(screen, { ...original, ticker: text, tickerNewsIds: newsIds, tickerShowNow: showNow });
+  ticker.saveTicker = async ({ text, newsIds, showNow, immediateIds }, screen = 'main') => {
+    settings.set(screen, { ...original, ticker: text, tickerNewsIds: newsIds, tickerShowNow: showNow, tickerImmediateIds: immediateIds });
   };
 
   try {
     await app.listen(0, '127.0.0.1');
     const base = await app.getUrl() + '/api/';
     const origin = app.get<AppConfig>(APP_CONFIG).origin;
-    const request = (token: string, path: string, input?: object) =>
+    const request = (token: string, path: string, input?: object, method = input ? 'PUT' : 'GET') =>
       fetch(base + path, {
-        method: input ? 'PUT' : 'GET',
+        method,
         headers: {
           Cookie: 'union_session=' + token,
           Origin: origin,
@@ -266,6 +266,21 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     assert.equal((await request(editorToken, tickerPath + '?screen=both', update)).status, 204);
     assert.deepEqual(await (await request(editorToken, tickerPath)).json(), update);
     assert.deepEqual(await (await request(editorToken, tickerPath + '?screen=reception')).json(), update);
+
+    const main = { text: 'Main bulletin', newsIds: [1] };
+    assert.equal((await request(editorToken, tickerPath, { ...main, expected: update })).status, 204);
+    const custom = { text: 'New bulletin', priority: 1 };
+    const customPath = tickerPath + '/custom?screen=both';
+    assert.equal((await request(editorToken, customPath, custom, 'POST')).status, 204);
+    assert.equal((await request(editorToken, customPath, custom, 'POST')).status, 204);
+    assert.equal((await request(editorToken, tickerPath, { ...main, expected: main })).status, 409);
+    assert.equal((await request(editorToken, headlinePath + '?screen=both', { add: [3], remove: [], showNow: true }, 'POST')).status, 204);
+    assert.deepEqual(await (await request(editorToken, tickerPath)).json(), {
+      text: 'New bulletin •\nMain bulletin', newsIds: [1, 3], immediateIds: [3],
+    });
+    assert.deepEqual(await (await request(editorToken, tickerPath + '?screen=reception')).json(), {
+      text: 'New bulletin •\nUpdated fallback', newsIds: [1, 3], showNow: true,
+    });
     assert.equal((await request(editorToken, 'admin/news')).status, 403);
     assert.equal((await request(editorToken, 'admin/settings', { slideSeconds: 10 })).status, 403);
     assert.equal((await request(editorToken, grantPath, { permissions: [] })).status, 403);
@@ -273,6 +288,7 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     assert.equal((await request(adminToken, grantPath, { permissions: [] })).status, 204);
     assert.equal((await request(editorToken, tickerPath)).status, 403);
     assert.equal((await request(editorToken, tickerPath, update)).status, 403);
+    assert.equal((await request(editorToken, customPath, custom, 'POST')).status, 403);
 
     const auditPath = 'admin/audit';
     assert.equal((await request(editorToken, auditPath)).status, 403);
@@ -285,7 +301,7 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     assert.equal(auditResponse.status, 200);
     assert.equal(auditResponse.headers.get('cache-control'), 'no-store');
     const auditPage = await auditResponse.json();
-    assert.equal(auditPage.events.length, 1);
+    assert.equal(auditPage.events.length, 5);
     assert.equal(auditPage.events[0].actorEmail, 'editor@example.invalid');
     assert.equal(auditPage.events[0].action, 'ticker.update');
     const grants = await (await request(adminToken, auditPath + '?action=user.permissions')).json();

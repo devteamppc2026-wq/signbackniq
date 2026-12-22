@@ -4,7 +4,7 @@ import type { MysqlRow } from '../../core/database/mysql.js';
 import type { SettingsInput, TickerInput } from './ticker.dto.js';
 import type { Settings, TickerRepository } from './ticker.repository.js';
 
-type StoredHeadlines = number[] | { ids: number[]; showNow: true };
+type StoredHeadlines = number[] | { ids: number[]; showNow: true } | { ids: number[]; immediateIds: number[] };
 type SettingsRow = Pick<Settings, 'ticker' | 'slideSeconds'> & {
   headlineSelection: StoredHeadlines | string | null;
 };
@@ -18,10 +18,10 @@ function settingsStorage(screen: string) {
 export class MysqlTickerRepository implements TickerRepository {
   constructor(private readonly db: Pool) {}
 
-  async settings(screen = 'main'): Promise<Settings> {
+  async settings(screen = 'main', lock = false): Promise<Settings> {
     const { table, key, value } = settingsStorage(screen);
     const [rows] = await mysqlExecutor(this.db).execute<MysqlRow<SettingsRow>[]>(
-      `SELECT ticker,slide_seconds AS slideSeconds,ticker_news_ids AS headlineSelection FROM ${table} WHERE ${key}=?`,
+      `SELECT ticker,slide_seconds AS slideSeconds,ticker_news_ids AS headlineSelection FROM ${table} WHERE ${key}=?${lock ? ' FOR UPDATE' : ''}`,
       [value],
     );
     if (!rows[0]) throw new Error('Display settings are missing');
@@ -30,7 +30,9 @@ export class MysqlTickerRepository implements TickerRepository {
       ? JSON.parse(headlineSelection)
       : headlineSelection;
     if (!selection || Array.isArray(selection)) return { ticker, slideSeconds, tickerNewsIds: selection };
-    return { ticker, slideSeconds, tickerNewsIds: selection.ids, tickerShowNow: selection.showNow };
+    return { ticker, slideSeconds, tickerNewsIds: selection.ids, ...('showNow' in selection
+      ? { tickerShowNow: selection.showNow }
+      : { tickerImmediateIds: selection.immediateIds }) };
   }
 
   async saveSettings(input: SettingsInput, screen = 'main') {
@@ -43,15 +45,17 @@ export class MysqlTickerRepository implements TickerRepository {
       return;
     }
     await mysqlExecutor(this.db).execute(
-      `UPDATE ${table} SET ticker=?,slide_seconds=?,ticker_news_ids=NULL WHERE ${key}=?`,
+      `UPDATE ${table} SET ticker=?,slide_seconds=? WHERE ${key}=?`,
       [input.ticker, input.slideSeconds, value],
     );
   }
 
   async saveTicker(input: TickerInput, screen = 'main') {
     const { table, key, value } = settingsStorage(screen);
-    const { newsIds, showNow } = input;
-    const selection: StoredHeadlines | null = newsIds && (showNow ? { ids: newsIds, showNow: true } : newsIds);
+    const { newsIds, showNow, immediateIds } = input;
+    let selection: StoredHeadlines | null = newsIds;
+    if (newsIds && showNow) selection = { ids: newsIds, showNow: true };
+    else if (newsIds && immediateIds?.length) selection = { ids: newsIds, immediateIds };
     await mysqlExecutor(this.db).execute(`UPDATE ${table} SET ticker=?,ticker_news_ids=? WHERE ${key}=?`, [
       input.text,
       selection && JSON.stringify(selection),

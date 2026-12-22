@@ -141,9 +141,9 @@ test('display evaluates stories, ticker and the screen video at the same instant
     },
   } as VideoSchedulesRepository);
   const service = new DisplayService(news, screens, ticker, videos);
-  assert.equal((await service.feed('main', now)).settings.ticker, 'الخامس • خبر الاستقبال • الثالث');
+  assert.equal((await service.feed('main', now)).settings.ticker, 'النص الاحتياطي • الخامس • خبر الاستقبال • الثالث');
   assert.equal(selectedScreen, 1);
-  assert.deepEqual((await service.feed('reception', now)).settings, { ticker: 'الخامس • خبر الاستقبال • الثالث', slideSeconds: 18 });
+  assert.deepEqual((await service.feed('reception', now)).settings, { ticker: 'النص الاحتياطي • الخامس • خبر الاستقبال • الثالث', slideSeconds: 18 });
   assert.equal(selectedScreen, 2);
   assert.equal((await service.feed('hall', now)).settings.ticker, '');
   assert.equal(selectedScreen, 2);
@@ -161,25 +161,30 @@ test('immediate ticker selections persist and play outside article times alongsi
   } as unknown as Pool);
   const news = new NewsService({
     headlines: async (ids: number[], at?: Date) => {
-      assert.deepEqual(ids, [1, 2]);
       if (at) assert.equal(at, now);
-      return at ? new Map([[2, 'Current']]) : new Map([[1, 'Earlier'], [2, 'Current']]);
+      const eligible: [number, string][] = at ? [[2, 'Current']] : [[1, 'Earlier'], [2, 'Current']];
+      return new Map(eligible.filter(([id]) => ids.includes(id)));
     },
   } as NewsRepository);
   const ticker = new TickerService(repository, news);
   const selection = { text: 'Fallback', newsIds: [1, 2] };
 
   assert.deepEqual(await ticker.ticker(), selection);
-  assert.equal((await ticker.forScreen('main', now)).ticker, 'Current');
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'Fallback • Current');
 
   await ticker.saveTicker({ ...selection, showNow: true });
   assert.deepEqual(JSON.parse(headlineSelection), { ids: [1, 2], showNow: true });
   assert.deepEqual(await ticker.ticker(), { ...selection, showNow: true });
-  assert.equal((await ticker.forScreen('main', now)).ticker, `Earlier \u2022 Current`);
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'Fallback • Earlier • Current');
 
   await ticker.saveTicker(selection);
   assert.deepEqual(JSON.parse(headlineSelection), [1, 2]);
-  assert.equal((await ticker.forScreen('main', now)).ticker, 'Current');
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'Fallback • Current');
+
+  await ticker.updateHeadlines({ add: [1], remove: [], showNow: true }, 'main');
+  assert.deepEqual(JSON.parse(headlineSelection), { ids: [1, 2], immediateIds: [1] });
+  assert.deepEqual(await ticker.ticker(), { ...selection, immediateIds: [1] });
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'Fallback • Earlier • Current');
 });
 
 test('archived links on Main do not block text updates across different screen tickers', async () => {
