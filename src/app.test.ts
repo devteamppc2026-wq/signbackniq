@@ -215,20 +215,19 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     archivedAt: null,
   };
   const news = app.get<NewsRepository>(NEWS_REPOSITORY);
-  news.listNews = async () => [
-    article,
-    { ...article, id: 2, status: 'draft' },
-    { ...article, id: 3, category: 'national' },
-    { ...article, id: 4, archivedAt: new Date() },
-  ];
+  const receptionArticle: News = {
+    ...article, id: 3, title: 'Published national headline', category: 'national', screenKey: 'reception',
+  };
+  const eligible = [receptionArticle, { ...article, screenKey: 'main' }];
+  news.listHeadlines = async () => eligible.map(({ id, title, startsAt, endsAt }) => ({ id, title, startsAt, endsAt }));
   news.headlines = async (ids) =>
-    new Map(ids.filter((id) => id === article.id).map((id) => [id, article.title]));
+    new Map(eligible.filter(({ id }) => ids.includes(id)).map(({ id, title }) => [id, title]));
   const ticker = app.get<TickerRepository>(TICKER_REPOSITORY);
-  const settings = { ticker: 'Original text', slideSeconds: 5, tickerNewsIds: null as number[] | null };
-  ticker.settings = async () => settings;
-  ticker.saveTicker = async ({ text, newsIds }) => {
-    settings.ticker = text;
-    settings.tickerNewsIds = newsIds;
+  const original = { ticker: 'Original text', slideSeconds: 5, tickerNewsIds: null };
+  const settings = new Map<string, Awaited<ReturnType<TickerRepository['settings']>>>();
+  ticker.settings = async (screen = 'main') => settings.get(screen) ?? original;
+  ticker.saveTicker = async ({ text, newsIds }, screen = 'main') => {
+    settings.set(screen, { ...original, ticker: text, tickerNewsIds: newsIds });
   };
 
   try {
@@ -249,7 +248,7 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     const grantPath = 'admin/users/2/permissions';
     const tickerPath = 'admin/ticker';
     const headlinePath = tickerPath + '/headlines';
-    const update = { text: 'Updated fallback', newsIds: [1] };
+    const update = { text: 'Updated fallback', newsIds: [1, 3] };
     assert.equal((await request(editorToken, headlinePath)).status, 403);
     assert.equal((await request(editorToken, tickerPath, update)).status, 403);
     assert.equal((await request(adminToken, tickerPath)).status, 200);
@@ -260,11 +259,13 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     const headlines = await request(editorToken, headlinePath);
     assert.equal(headlines.status, 200);
     assert.deepEqual(await headlines.json(), [
+      { id: 3, title: receptionArticle.title, startsAt: null, endsAt: null },
       { id: 1, title: article.title, startsAt: null, endsAt: null },
     ]);
     assert.equal((await request(editorToken, tickerPath, { ...update, newsIds: [2] })).status, 400);
-    assert.equal((await request(editorToken, tickerPath, update)).status, 204);
+    assert.equal((await request(editorToken, tickerPath + '?screen=both', update)).status, 204);
     assert.deepEqual(await (await request(editorToken, tickerPath)).json(), update);
+    assert.deepEqual(await (await request(editorToken, tickerPath + '?screen=reception')).json(), update);
     assert.equal((await request(editorToken, 'admin/news')).status, 403);
     assert.equal((await request(editorToken, 'admin/settings', { slideSeconds: 10 })).status, 403);
     assert.equal((await request(editorToken, grantPath, { permissions: [] })).status, 403);

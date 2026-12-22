@@ -2,13 +2,15 @@ import { mysqlExecutor } from '../../core/database/mysql-transaction.js';
 import type { Pool, ResultSetHeader } from 'mysql2/promise';
 import type { MysqlRow } from '../../core/database/mysql.js';
 import type { NewsInput } from './news.dto.js';
-import type { News, NewsRepository, WebsiteNews } from './news.repository.js';
+import type { News, NewsHeadline, NewsRepository, WebsiteNews } from './news.repository.js';
 
-const published = "status='published' AND archived_at IS NULL AND (starts_at IS NULL OR starts_at<=?)";
-const visible = `${published} AND (ends_at IS NULL OR ends_at>?)`;
+const published = "status='published' AND archived_at IS NULL";
+const started = `${published} AND (starts_at IS NULL OR starts_at<=?)`;
+const visible = `${started} AND (ends_at IS NULL OR ends_at>?)`;
+const screenDestinations = "destination IN ('screens','both')";
 function screenFilter(screen: string) {
   const assignment = screen === 'main' || screen === 'reception' ? '(screen_key=? OR screen_key IS NULL)' : 'screen_key=?';
-  return "destination IN ('screens','both') AND " + assignment;
+  return `${screenDestinations} AND ${assignment}`;
 }
 // Keep existing panel videos (1) and store true full-screen videos as 2.
 const videoDisplayModes = ['standard', 'panel', 'fullscreen'] as const;
@@ -41,7 +43,7 @@ export class MysqlNewsRepository implements NewsRepository {
   async listWebsiteNews(at: Date) {
     const [rows] = await this.db.execute<MysqlRow<WebsiteNews>[]>(
       `SELECT id,title,body,source,image_url AS imageUrl,video_url AS videoUrl,created_at AS publishedAt
-       FROM news WHERE destination IN ('website','both') AND ${published} ORDER BY created_at DESC,id DESC LIMIT 100`,
+       FROM news WHERE destination IN ('website','both') AND ${started} ORDER BY created_at DESC,id DESC LIMIT 100`,
       [at],
     );
     return rows;
@@ -94,13 +96,20 @@ export class MysqlNewsRepository implements NewsRepository {
     return result.affectedRows > 0;
   }
 
-  async headlines(ids: number[], at?: Date, screenKey?: string) {
+  async listHeadlines() {
+    const [rows] = await this.db.execute<MysqlRow<NewsHeadline>[]>(
+      `SELECT id,title,starts_at AS startsAt,ends_at AS endsAt FROM news
+       WHERE ${screenDestinations} AND ${published} ORDER BY created_at DESC,id DESC`,
+    );
+    return rows;
+  }
+
+  async headlines(ids: number[], at?: Date) {
     if (!ids.length) return new Map<number, string>();
     const placeholders = ids.map(() => '?').join(',');
-    const state = at ? visible : "status='published' AND archived_at IS NULL";
-    const [rows] = await this.db.execute<MysqlRow<{ id: number; title: string }>[]>(
-      `SELECT id,title FROM news WHERE category='union' AND ${state} AND id IN (${placeholders})${screenKey ? ' AND ' + screenFilter(screenKey) : ''}`,
-      [...(at ? [at, at] : []), ...ids, ...(screenKey ? [screenKey] : [])],
+    const [rows] = await mysqlExecutor(this.db).execute<MysqlRow<Pick<NewsHeadline, 'id' | 'title'>>[]>(
+      `SELECT id,title FROM news WHERE ${screenDestinations} AND ${at ? visible : published} AND id IN (${placeholders})`,
+      [...(at ? [at, at] : []), ...ids],
     );
     return new Map(rows.map((row) => [row.id, row.title]));
   }

@@ -38,8 +38,8 @@ export class TickerController {
   @Get('ticker/headlines')
   @UseGuards(PermissionsGuard)
   @RequireAnyPermission([TICKER_PERMISSION])
-  headlines(@Query('screen', targetScreen) screen: PublishingScreen) {
-    return this.display.headlines(screen);
+  headlines() {
+    return this.display.headlines();
   }
 
   @Get('ticker')
@@ -55,6 +55,6 @@ export class TickerController {
   @RequireAnyPermission([TICKER_PERMISSION])
   @HttpCode(204)
   async writeTicker(@Body(new ZodValidationPipe(tickerInput)) input: TickerInput, @Query('screen', writeTarget) target: PublishingTarget) {
-    for (const screen of targetScreens(target)) await this.display.saveTicker(input, screen);
+    await this.display.saveTicker(input, target);
   }
 }

@@ -107,11 +107,11 @@ test('display evaluates stories, ticker and the screen video at the same instant
       requestedNewsScreens.push(screen);
       return [];
     },
-    headlines: async (_ids: number[], at: Date, screen: string) => {
+    headlines: async (ids: number[], at: Date) => {
       assert.equal(at, now);
-      if (screen === 'reception') return new Map([[2, 'خبر الاستقبال']]);
-      assert.equal(screen, 'main');
+      assert.deepEqual(ids, [5, 2, 3]);
       return new Map([
+        [2, 'خبر الاستقبال'],
         [3, 'الثالث'],
         [5, 'الخامس'],
       ]);
@@ -139,9 +139,9 @@ test('display evaluates stories, ticker and the screen video at the same instant
     },
   } as VideoSchedulesRepository);
   const service = new DisplayService(news, screens, ticker, videos);
-  assert.equal((await service.feed('main', now)).settings.ticker, 'الخامس • الثالث');
+  assert.equal((await service.feed('main', now)).settings.ticker, 'الخامس • خبر الاستقبال • الثالث');
   assert.equal(selectedScreen, 1);
-  assert.deepEqual((await service.feed('reception', now)).settings, { ticker: 'خبر الاستقبال', slideSeconds: 18 });
+  assert.deepEqual((await service.feed('reception', now)).settings, { ticker: 'الخامس • خبر الاستقبال • الثالث', slideSeconds: 18 });
   assert.equal(selectedScreen, 2);
   assert.equal((await service.feed('hall', now)).settings.ticker, '');
   assert.equal(selectedScreen, 2);

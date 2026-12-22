@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { NewsService } from '../news/news.service.js';
-import { MAIN_SCREEN } from '../screens/screens.dto.js';
+import { MAIN_SCREEN, targetScreens, type PublishingTarget } from '../screens/screens.dto.js';
 import type { SettingsInput, TickerInput } from './ticker.dto.js';
 import { TICKER_REPOSITORY, type TickerRepository } from './ticker.repository.js';
 
@@ -20,10 +20,8 @@ export class TickerService {
     return this.repository.saveSettings(input, screen);
   }
 
-  async headlines(screen = MAIN_SCREEN) {
-    return (await this.news.list(undefined, screen))
-      .filter((item) => item.category === 'union' && item.status === 'published' && !item.archivedAt)
-      .map(({ id, title, startsAt, endsAt }) => ({ id, title, startsAt, endsAt }));
+  headlines() {
+    return this.news.listHeadlines();
   }
 
   async ticker(screen = MAIN_SCREEN) {
@@ -31,11 +29,11 @@ export class TickerService {
     return { text: ticker, newsIds: tickerNewsIds };
   }
 
-  async saveTicker(input: TickerInput, screen = MAIN_SCREEN) {
-    if (input.newsIds && (await this.news.headlines(input.newsIds, undefined, screen)).size !== input.newsIds.length) {
-      throw new BadRequestException('اختار أخبار منشورة من قسم النقابة.');
+  async saveTicker(input: TickerInput, target: PublishingTarget = MAIN_SCREEN) {
+    if (input.newsIds && (await this.news.headlines(input.newsIds)).size !== input.newsIds.length) {
+      throw new BadRequestException('اختار أخبار منشورة على الشاشات.');
     }
-    await this.repository.saveTicker(input, screen);
+    for (const screen of targetScreens(target)) await this.repository.saveTicker(input, screen);
   }
 
   async forScreen(key: string, at: Date) {
@@ -44,7 +42,7 @@ export class TickerService {
     }
     const { ticker, slideSeconds, tickerNewsIds } = await this.repository.settings(key);
     if (!tickerNewsIds?.length) return { ticker, slideSeconds };
-    const headlines = await this.news.headlines(tickerNewsIds, at, key);
+    const headlines = await this.news.headlines(tickerNewsIds, at);
     const selected = tickerNewsIds
       .map((id) => headlines.get(id))
       .filter(Boolean)

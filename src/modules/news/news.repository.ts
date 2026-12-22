@@ -9,6 +9,7 @@ export type News = NewsInput & {
 };
 
 export type WebsiteNews = Pick<News, 'id' | 'title' | 'body' | 'source' | 'imageUrl' | 'videoUrl' | 'publishedAt'>;
+export type NewsHeadline = Pick<News, 'id' | 'title' | 'startsAt' | 'endsAt'>;
 
 export interface NewsRepository {
   listNews(at?: Date, screenKey?: string): Promise<News[]>;
@@ -16,5 +17,6 @@ export interface NewsRepository {
   saveNews(input: NewsInput, id?: number): Promise<number | null>;
   archiveNews(id: number, archivedAt: Date | null): Promise<boolean>;
   removeNews(id: number): Promise<boolean>;
-  headlines(ids: number[], at?: Date, screenKey?: string): Promise<Map<number, string>>;
+  listHeadlines(): Promise<NewsHeadline[]>;
+  headlines(ids: number[], at?: Date): Promise<Map<number, string>>;
 }
