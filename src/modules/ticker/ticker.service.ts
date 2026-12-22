@@ -25,8 +25,8 @@ export class TickerService {
   }
 
   async ticker(screen = MAIN_SCREEN) {
-    const { ticker, tickerNewsIds } = await this.repository.settings(screen);
-    return { text: ticker, newsIds: tickerNewsIds };
+    const { ticker, tickerNewsIds, tickerShowNow } = await this.repository.settings(screen);
+    return { text: ticker, newsIds: tickerNewsIds, ...(tickerShowNow && { showNow: true }) };
   }
 
   async saveTicker(input: TickerInput, target: PublishingTarget = MAIN_SCREEN) {
@@ -40,9 +40,9 @@ export class TickerService {
     if (key !== MAIN_SCREEN && key !== 'reception') {
       return { ticker: '', slideSeconds: (await this.repository.settings()).slideSeconds };
     }
-    const { ticker, slideSeconds, tickerNewsIds } = await this.repository.settings(key);
+    const { ticker, slideSeconds, tickerNewsIds, tickerShowNow } = await this.repository.settings(key);
     if (!tickerNewsIds?.length) return { ticker, slideSeconds };
-    const headlines = await this.news.headlines(tickerNewsIds, at);
+    const headlines = await this.news.headlines(tickerNewsIds, tickerShowNow ? undefined : at);
     const selected = tickerNewsIds
       .map((id) => headlines.get(id))
       .filter(Boolean)

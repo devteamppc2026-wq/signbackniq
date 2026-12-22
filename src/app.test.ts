@@ -226,8 +226,8 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
   const original = { ticker: 'Original text', slideSeconds: 5, tickerNewsIds: null };
   const settings = new Map<string, Awaited<ReturnType<TickerRepository['settings']>>>();
   ticker.settings = async (screen = 'main') => settings.get(screen) ?? original;
-  ticker.saveTicker = async ({ text, newsIds }, screen = 'main') => {
-    settings.set(screen, { ...original, ticker: text, tickerNewsIds: newsIds });
+  ticker.saveTicker = async ({ text, newsIds, showNow }, screen = 'main') => {
+    settings.set(screen, { ...original, ticker: text, tickerNewsIds: newsIds, tickerShowNow: showNow });
   };
 
   try {
@@ -248,7 +248,7 @@ test('an admin can grant and revoke ticker and audit access independently', asyn
     const grantPath = 'admin/users/2/permissions';
     const tickerPath = 'admin/ticker';
     const headlinePath = tickerPath + '/headlines';
-    const update = { text: 'Updated fallback', newsIds: [1, 3] };
+    const update = { text: 'Updated fallback', newsIds: [1, 3], showNow: true };
     assert.equal((await request(editorToken, headlinePath)).status, 403);
     assert.equal((await request(editorToken, tickerPath, update)).status, 403);
     assert.equal((await request(adminToken, tickerPath)).status, 200);

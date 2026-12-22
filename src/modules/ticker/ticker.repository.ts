@@ -1,7 +1,7 @@
 import type { SettingsInput, TickerInput } from './ticker.dto.js';
 
 export const TICKER_REPOSITORY = Symbol('TickerRepository');
-export type Settings = Required<SettingsInput> & { tickerNewsIds: number[] | null };
+export type Settings = Required<SettingsInput> & { tickerNewsIds: number[] | null; tickerShowNow?: boolean };
 
 export interface TickerRepository {
   settings(screen?: string): Promise<Settings>;

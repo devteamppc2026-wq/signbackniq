@@ -1,12 +1,14 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Pool } from 'mysql2/promise';
 import { DisplayService } from './modules/display/display.service.js';
 import { NewsService } from './modules/news/news.service.js';
 import type { NewsRepository } from './modules/news/news.repository.js';
 import { createNewsInput, newsInput } from './modules/news/news.dto.js';
 import { ScreensService } from './modules/screens/screens.service.js';
 import type { ScreensRepository } from './modules/screens/screens.repository.js';
+import { MysqlTickerRepository } from './modules/ticker/mysql-ticker.repository.js';
 import { TickerService } from './modules/ticker/ticker.service.js';
 import type { TickerRepository } from './modules/ticker/ticker.repository.js';
 import { scheduleInput } from './modules/video-schedules/video-schedules.dto.js';
@@ -146,4 +148,36 @@ test('display evaluates stories, ticker and the screen video at the same instant
   assert.equal((await service.feed('hall', now)).settings.ticker, '');
   assert.equal(selectedScreen, 2);
   assert.deepEqual(requestedNewsScreens, ['main', 'reception', 'hall']);
+});
+
+test('immediate ticker selections persist and play outside article times alongside schedule-based selections', async () => {
+  let headlineSelection = '[1,2]';
+  const repository = new MysqlTickerRepository({
+    execute: async (sql: string, params: string[]) => {
+      if (sql.startsWith('SELECT')) return [[{ ticker: 'Fallback', slideSeconds: 5, headlineSelection }]];
+      headlineSelection = params[1]!;
+      return [];
+    },
+  } as unknown as Pool);
+  const news = new NewsService({
+    headlines: async (ids: number[], at?: Date) => {
+      assert.deepEqual(ids, [1, 2]);
+      if (at) assert.equal(at, now);
+      return at ? new Map([[2, 'Current']]) : new Map([[1, 'Earlier'], [2, 'Current']]);
+    },
+  } as NewsRepository);
+  const ticker = new TickerService(repository, news);
+  const selection = { text: 'Fallback', newsIds: [1, 2] };
+
+  assert.deepEqual(await ticker.ticker(), selection);
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'Current');
+
+  await ticker.saveTicker({ ...selection, showNow: true });
+  assert.deepEqual(JSON.parse(headlineSelection), { ids: [1, 2], showNow: true });
+  assert.deepEqual(await ticker.ticker(), { ...selection, showNow: true });
+  assert.equal((await ticker.forScreen('main', now)).ticker, `Earlier \u2022 Current`);
+
+  await ticker.saveTicker(selection);
+  assert.deepEqual(JSON.parse(headlineSelection), [1, 2]);
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'Current');
 });

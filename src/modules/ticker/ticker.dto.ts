@@ -9,6 +9,7 @@ export const tickerInput = z.object({
     .max(8)
     .refine((values) => new Set(values).size === values.length)
     .nullable(),
+  showNow: z.boolean().optional(),
 });
 export const settingsInput = z.object({
   ticker: z.string().trim().min(1).max(1500).optional(),

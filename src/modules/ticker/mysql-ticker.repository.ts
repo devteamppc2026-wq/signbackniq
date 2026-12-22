@@ -4,6 +4,11 @@ import type { MysqlRow } from '../../core/database/mysql.js';
 import type { SettingsInput, TickerInput } from './ticker.dto.js';
 import type { Settings, TickerRepository } from './ticker.repository.js';
 
+type StoredHeadlines = number[] | { ids: number[]; showNow: true };
+type SettingsRow = Pick<Settings, 'ticker' | 'slideSeconds'> & {
+  headlineSelection: StoredHeadlines | string | null;
+};
+
 function settingsStorage(screen: string) {
   return screen === 'main'
     ? { table: 'display_settings', key: 'id', value: 1 }
@@ -13,14 +18,19 @@ function settingsStorage(screen: string) {
 export class MysqlTickerRepository implements TickerRepository {
   constructor(private readonly db: Pool) {}
 
-  async settings(screen = 'main') {
+  async settings(screen = 'main'): Promise<Settings> {
     const { table, key, value } = settingsStorage(screen);
-    const [rows] = await this.db.execute<MysqlRow<Settings>[]>(
-      `SELECT ticker,slide_seconds AS slideSeconds,ticker_news_ids AS tickerNewsIds FROM ${table} WHERE ${key}=?`,
+    const [rows] = await this.db.execute<MysqlRow<SettingsRow>[]>(
+      `SELECT ticker,slide_seconds AS slideSeconds,ticker_news_ids AS headlineSelection FROM ${table} WHERE ${key}=?`,
       [value],
     );
     if (!rows[0]) throw new Error('Display settings are missing');
-    return rows[0];
+    const { ticker, slideSeconds, headlineSelection } = rows[0];
+    const selection: StoredHeadlines | null = typeof headlineSelection === 'string'
+      ? JSON.parse(headlineSelection)
+      : headlineSelection;
+    if (!selection || Array.isArray(selection)) return { ticker, slideSeconds, tickerNewsIds: selection };
+    return { ticker, slideSeconds, tickerNewsIds: selection.ids, tickerShowNow: selection.showNow };
   }
 
   async saveSettings(input: SettingsInput, screen = 'main') {
@@ -40,9 +50,11 @@ export class MysqlTickerRepository implements TickerRepository {
 
   async saveTicker(input: TickerInput, screen = 'main') {
     const { table, key, value } = settingsStorage(screen);
+    const { newsIds, showNow } = input;
+    const selection: StoredHeadlines | null = newsIds && (showNow ? { ids: newsIds, showNow: true } : newsIds);
     await mysqlExecutor(this.db).execute(`UPDATE ${table} SET ticker=?,ticker_news_ids=? WHERE ${key}=?`, [
       input.text,
-      input.newsIds && JSON.stringify(input.newsIds),
+      selection && JSON.stringify(selection),
       value,
     ]);
   }
