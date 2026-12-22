@@ -20,7 +20,7 @@ export class MysqlTickerRepository implements TickerRepository {
 
   async settings(screen = 'main'): Promise<Settings> {
     const { table, key, value } = settingsStorage(screen);
-    const [rows] = await this.db.execute<MysqlRow<SettingsRow>[]>(
+    const [rows] = await mysqlExecutor(this.db).execute<MysqlRow<SettingsRow>[]>(
       `SELECT ticker,slide_seconds AS slideSeconds,ticker_news_ids AS headlineSelection FROM ${table} WHERE ${key}=?`,
       [value],
     );

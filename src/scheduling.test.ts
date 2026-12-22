@@ -10,7 +10,7 @@ import { ScreensService } from './modules/screens/screens.service.js';
 import type { ScreensRepository } from './modules/screens/screens.repository.js';
 import { MysqlTickerRepository } from './modules/ticker/mysql-ticker.repository.js';
 import { TickerService } from './modules/ticker/ticker.service.js';
-import type { TickerRepository } from './modules/ticker/ticker.repository.js';
+import type { Settings, TickerRepository } from './modules/ticker/ticker.repository.js';
 import { scheduleInput } from './modules/video-schedules/video-schedules.dto.js';
 import { VideoSchedulesService } from './modules/video-schedules/video-schedules.service.js';
 import type { VideoSchedulesRepository } from './modules/video-schedules/video-schedules.repository.js';
@@ -180,4 +180,30 @@ test('immediate ticker selections persist and play outside article times alongsi
   await ticker.saveTicker(selection);
   assert.deepEqual(JSON.parse(headlineSelection), [1, 2]);
   assert.equal((await ticker.forScreen('main', now)).ticker, 'Current');
+});
+
+test('archived links on Main do not block text updates across different screen tickers', async () => {
+  const main = { ticker: 'Main text', slideSeconds: 5, tickerNewsIds: [50, 64] };
+  const reception = { ticker: 'Reception text', slideSeconds: 8, tickerNewsIds: [3, 2], tickerShowNow: true };
+  const settings = new Map<string, Settings>([['main', main], ['reception', reception]]);
+  const ticker = new TickerService({
+    settings: async (screen = 'main') => settings.get(screen)!,
+    saveTicker: async ({ text, newsIds, showNow }, screen = 'main') => {
+      settings.set(screen, { ...settings.get(screen)!, ticker: text, tickerNewsIds: newsIds, tickerShowNow: showNow });
+    },
+  } as TickerRepository, new NewsService({
+    headlines: async ids => new Map(ids.filter(id => id === 2 || id === 3).map(id => [id, String(id)])),
+  } as NewsRepository));
+
+  assert.deepEqual(await ticker.ticker('main'), { text: 'Main text', newsIds: null });
+  assert.deepEqual(await ticker.ticker('reception'), { text: 'Reception text', newsIds: [3, 2], showNow: true });
+  await assert.rejects(ticker.saveTicker({ text: 'Retry', newsIds: [50, 99] }, 'both'), { status: 400 });
+  assert.deepEqual(settings.get('main'), main);
+  assert.deepEqual(settings.get('reception'), reception);
+
+  await ticker.saveTicker({ text: 'New main text', newsIds: main.tickerNewsIds }, 'main');
+  await ticker.saveTicker({ text: 'New reception text', newsIds: reception.tickerNewsIds, showNow: true }, 'reception');
+  assert.equal(settings.get('main')?.tickerNewsIds, null);
+  assert.equal((await ticker.forScreen('main', now)).ticker, 'New main text');
+  assert.deepEqual(settings.get('reception'), { ...reception, ticker: 'New reception text' });
 });

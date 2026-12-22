@@ -26,14 +26,32 @@ export class TickerService {
 
   async ticker(screen = MAIN_SCREEN) {
     const { ticker, tickerNewsIds, tickerShowNow } = await this.repository.settings(screen);
-    return { text: ticker, newsIds: tickerNewsIds, ...(tickerShowNow && { showNow: true }) };
+    if (!tickerNewsIds?.length) return { text: ticker, newsIds: null };
+    const available = await this.news.headlines(tickerNewsIds);
+    const newsIds = tickerNewsIds.filter(id => available.has(id));
+    return {
+      text: ticker,
+      newsIds: newsIds.length ? newsIds : null,
+      ...(newsIds.length > 0 && tickerShowNow && { showNow: true }),
+    };
   }
 
   async saveTicker(input: TickerInput, target: PublishingTarget = MAIN_SCREEN) {
-    if (input.newsIds && (await this.news.headlines(input.newsIds)).size !== input.newsIds.length) {
-      throw new BadRequestException('اختار أخبار منشورة على الشاشات.');
+    const screens = targetScreens(target);
+    const { newsIds } = input;
+    if (newsIds) {
+      const available = await this.news.headlines(newsIds);
+      if (available.size !== newsIds.length) {
+        const settings = await Promise.all(screens.map(screen => this.repository.settings(screen)));
+        const previouslyLinked = new Set(settings.flatMap(screen => screen.tickerNewsIds ?? []));
+        if (newsIds.some(id => !available.has(id) && !previouslyLinked.has(id))) {
+          throw new BadRequestException('في عناوين ما بقتش متاحة للشاشات. افتح اختيار الأخبار وحدّث العناوين.');
+        }
+        const retained = newsIds.filter(id => available.has(id));
+        input = { ...input, newsIds: retained.length ? retained : null };
+      }
     }
-    for (const screen of targetScreens(target)) await this.repository.saveTicker(input, screen);
+    for (const screen of screens) await this.repository.saveTicker(input, screen);
   }
 
   async forScreen(key: string, at: Date) {
